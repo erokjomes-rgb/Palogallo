@@ -1,0 +1,2431 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>PaloGallo 3D: Skibidi & Chicken Gun Sandbox</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Three.js r128 -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <!-- PeerJS for Serverless P2P Multiplayer on GitHub Pages -->
+  <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: none;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #0f172a;
+      font-family: 'Fredoka', sans-serif;
+      color: #f8fafc;
+    }
+    canvas#gameCanvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+    .mono { font-family: 'JetBrains Mono', monospace; }
+    .comic-border {
+      border: 3px solid #0f172a;
+      box-shadow: 0 6px 0 #0f172a;
+    }
+    .comic-btn {
+      border: 3px solid #0f172a;
+      box-shadow: 0 4px 0 #0f172a;
+      transition: transform 0.08s ease, box-shadow 0.08s ease, filter 0.12s ease;
+      cursor: pointer;
+    }
+    .comic-btn:active {
+      transform: translateY(3px);
+      box-shadow: 0 1px 0 #0f172a;
+    }
+    .comic-btn:hover {
+      filter: brightness(1.07);
+    }
+    /* Custom scrollbar for spawn menu & lore */
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.5); border-radius: 8px; }
+    ::-webkit-scrollbar-thumb { background: #f59e0b; border-radius: 8px; }
+
+    /* Virtual Joystick Styling */
+    .joy-base {
+      position: relative;
+      width: 124px;
+      height: 124px;
+      border-radius: 9999px;
+      background: rgba(15, 23, 42, 0.45);
+      border: 3px solid rgba(255, 255, 255, 0.35);
+      backdrop-filter: blur(4px);
+    }
+    .joy-stick {
+      position: absolute;
+      width: 52px;
+      height: 52px;
+      left: 33px;
+      top: 33px;
+      border-radius: 9999px;
+      background: radial-gradient(circle at 30% 30%, #fbbf24, #d97706);
+      border: 3px solid #0f172a;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.45);
+      pointer-events: none;
+    }
+    @keyframes pulseGlow {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.04); }
+    }
+    .title-pulse { animation: pulseGlow 2.8s infinite ease-in-out; }
+  </style>
+</head>
+<body>
+  <!-- Main 3D Canvas -->
+  <canvas id="gameCanvas"></canvas>
+
+  <!-- Toast / Notification Banner (No alert() ever!) -->
+  <div id="toastContainer" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 flex flex-col items-center gap-2 pointer-events-none"></div>
+
+  <!-- START MENU OVERLAY -->
+  <div id="startMenu" class="fixed inset-0 z-40 flex items-center justify-center p-3 sm:p-6 bg-gradient-to-br from-slate-950/90 via-indigo-950/85 to-amber-950/85 backdrop-blur-md overflow-y-auto">
+    <div class="w-full max-w-4xl bg-slate-900/95 rounded-3xl comic-border p-4 sm:p-7 my-auto">
+      <!-- Top Bar: Language & Device Mode -->
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-4 pb-3 border-b-2 border-slate-700/80">
+        <div class="flex items-center gap-2">
+          <span class="px-3 py-1 rounded-full bg-amber-500 text-slate-950 font-bold text-xs uppercase tracking-wider">v1.0 GitHub Pages Edition</span>
+          <span class="hidden sm:inline text-xs text-slate-400 mono">Three.js + PeerJS + WebAudio</span>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <!-- Language Toggle -->
+          <div class="flex rounded-xl overflow-hidden border-2 border-slate-700">
+            <button id="langEnBtn" onclick="setLanguage('en')" class="px-3 py-1 text-xs font-bold bg-amber-400 text-slate-950">🇺🇸 EN</button>
+            <button id="langEsBtn" onclick="setLanguage('es')" class="px-3 py-1 text-xs font-bold bg-slate-800 text-slate-300">🇪🇸 ES</button>
+          </div>
+          <!-- Control Mode Toggle -->
+          <div class="flex rounded-xl overflow-hidden border-2 border-slate-700">
+            <button id="modePcBtn" onclick="setDeviceMode('pc')" class="px-3 py-1 text-xs font-bold bg-sky-400 text-slate-950">⌨️ PC</button>
+            <button id="modeMobileBtn" onclick="setDeviceMode('mobile')" class="px-3 py-1 text-xs font-bold bg-slate-800 text-slate-300">📱 iPad / Touch</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Title Header -->
+      <div class="text-center mb-5">
+        <div class="inline-block px-4 py-1 rounded-full bg-red-600/90 text-white text-xs font-bold uppercase tracking-widest mb-2 border border-red-400" data-i18n="subtitle_tag">
+          CAPTAIN GALLO'S ULTIMATE BRAINROT EMPIRE
+        </div>
+        <h1 class="text-3xl sm:text-5xl font-bold tracking-tight text-transparent bg-clip-text bg-gradient-to-r from-amber-300 via-red-400 to-sky-400 drop-shadow title-pulse">
+          PALOGALLO 3D SANDBOX
+        </h1>
+        <p class="text-slate-300 text-xs sm:text-sm max-w-2xl mx-auto mt-1" data-i18n="hero_desc">
+          Chicken Gun physics meets GMod Spawn Menu & Skibidi vs Titan warfare across the entire map of PaloGallo!
+        </p>
+      </div>
+
+      <!-- Main Configuration Grid -->
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-5">
+        <!-- Left Card: Soldier Profile & Faction -->
+        <div class="bg-slate-800/80 rounded-2xl p-4 border-2 border-slate-700">
+          <h2 class="text-base font-bold text-amber-400 mb-3 flex items-center gap-2">
+            <span>🐓</span> <span data-i18n="profile_title">Soldier & Avatar Setup</span>
+          </h2>
+          <label class="block text-xs text-slate-400 mb-1" data-i18n="nickname_label">Player Nickname</label>
+          <input id="playerNameInput" type="text" maxlength="16" value="GalloSoldier"
+            class="w-full px-3 py-2 rounded-xl bg-slate-950 border-2 border-slate-700 text-white font-bold text-sm mb-3 focus:outline-none focus:border-amber-400" />
+
+          <label class="block text-xs text-slate-400 mb-1" data-i18n="avatar_label">Choose Your Avatar</label>
+          <div class="grid grid-cols-3 gap-2">
+            <button type="button" onclick="selectAvatar('chicken')" id="av-chicken" class="avatar-btn p-2 rounded-xl bg-amber-500/20 border-2 border-amber-400 text-center">
+              <div class="text-xl">🐓</div>
+              <div class="text-xs font-bold text-amber-300" data-i18n="av_chicken">Gallo Soldier</div>
+            </button>
+            <button type="button" onclick="selectAvatar('cameraman')" id="av-cameraman" class="avatar-btn p-2 rounded-xl bg-slate-900 border-2 border-slate-700 text-center">
+              <div class="text-xl">📹</div>
+              <div class="text-xs font-bold text-sky-300" data-i18n="av_camera">Cameraman</div>
+            </button>
+            <button type="button" onclick="selectAvatar('skibidi')" id="av-skibidi" class="avatar-btn p-2 rounded-xl bg-slate-900 border-2 border-slate-700 text-center">
+              <div class="text-xl">🚽</div>
+              <div class="text-xs font-bold text-emerald-300" data-i18n="av_skibidi">Skibidi Agent</div>
+            </button>
+          </div>
+        </div>
+
+        <!-- Right Card: PeerJS Multiplayer Setup -->
+        <div class="bg-slate-800/80 rounded-2xl p-4 border-2 border-slate-700">
+          <h2 class="text-base font-bold text-sky-400 mb-2 flex items-center justify-between">
+            <span>🌐 <span data-i18n="mp_title">PeerJS P2P Multiplayer</span></span>
+            <span id="peerStatusBadge" class="text-[11px] px-2 py-0.5 rounded-full bg-slate-700 text-slate-300 mono">Connecting...</span>
+          </h2>
+          <p class="text-xs text-slate-400 mb-2" data-i18n="mp_desc">
+            Share your Room ID with friends to play together, or paste a friend's ID to join!
+          </p>
+          <div class="flex items-center gap-2 mb-3">
+            <input id="myPeerIdDisplay" type="text" readonly value="Generating ID..."
+              class="flex-1 px-3 py-1.5 rounded-xl bg-slate-950 border-2 border-slate-700 text-amber-300 mono text-xs" />
+            <button type="button" onclick="copyMyPeerId()" class="px-3 py-1.5 rounded-xl bg-slate-700 hover:bg-slate-600 text-xs font-bold text-white" data-i18n="copy_btn">
+              Copy
+            </button>
+          </div>
+          <div class="flex items-center gap-2">
+            <input id="joinPeerIdInput" type="text" placeholder="Paste Friend Room ID..."
+              class="flex-1 px-3 py-1.5 rounded-xl bg-slate-950 border-2 border-slate-700 text-white mono text-xs focus:outline-none focus:border-sky-400" />
+            <button type="button" onclick="connectToPeer()" class="px-3 py-1.5 rounded-xl bg-sky-500 text-slate-950 font-bold text-xs comic-btn" data-i18n="join_btn">
+              Join Room
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Controls Quick Cheat-Sheet -->
+      <div class="bg-slate-950/80 rounded-2xl p-3 mb-5 border border-slate-800 text-xs text-slate-300 grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">
+        <div><span class="text-amber-400 font-bold">WASD / Joy</span>: <span data-i18n="ctrl_move">Move & Sprint</span></div>
+        <div><span class="text-sky-400 font-bold">[Q]</span>: <span data-i18n="ctrl_spawn">GMod Spawn Menu</span></div>
+        <div><span class="text-emerald-400 font-bold">[M]</span>: <span data-i18n="ctrl_map">PaloGallo Map & Lore</span></div>
+        <div><span class="text-rose-400 font-bold">[1-5] / [V]</span>: <span data-i18n="ctrl_weap">Weapons & 3rd Person</span></div>
+      </div>
+
+      <!-- Launch Buttons -->
+      <div class="flex flex-col sm:flex-row gap-3">
+        <button id="playBtn" onclick="startGame()" class="flex-1 py-3.5 px-6 rounded-2xl bg-gradient-to-r from-amber-400 via-orange-500 to-red-500 text-slate-950 font-bold text-lg sm:text-xl comic-btn tracking-wide">
+          🚀 <span data-i18n="deploy_btn">DEPLOY TO PALOGALLO</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- IN-GAME HUD OVERLAY -->
+  <div id="hudOverlay" class="fixed inset-0 z-20 pointer-events-none hidden">
+    <!-- Top Left: Health, Shield, Current Region & Peers -->
+    <div class="absolute top-3 left-3 flex flex-col gap-2 max-w-[260px] sm:max-w-xs">
+      <div class="bg-slate-900/85 backdrop-blur-md p-2.5 rounded-2xl border-2 border-slate-700/90 shadow-lg">
+        <div class="flex items-center justify-between text-xs font-bold mb-1">
+          <span class="text-amber-400 flex items-center gap-1">🐓 <span id="hudPlayerName">GalloSoldier</span></span>
+          <span id="hudFps" class="mono text-[10px] text-slate-400">60 FPS</span>
+        </div>
+        <!-- HP Bar -->
+        <div class="w-full h-3.5 bg-slate-950 rounded-full overflow-hidden border border-slate-700 mb-1.5 relative">
+          <div id="hpBar" class="h-full bg-gradient-to-r from-red-500 to-emerald-400 transition-all duration-150" style="width: 100%"></div>
+          <span id="hpText" class="absolute inset-0 text-[10px] font-bold text-center leading-3.5 text-white drop-shadow">HP 100 / 100</span>
+        </div>
+        <!-- Region & Multiplayer Badge -->
+        <div class="flex items-center justify-between text-[11px] text-slate-300">
+          <span class="truncate">📍 <span id="hudRegionName" class="text-sky-300 font-semibold">Skibidigrad</span></span>
+          <span id="hudPeerCount" class="ml-2 px-1.5 py-0.5 rounded bg-indigo-900/90 text-indigo-200 mono text-[10px]">1P</span>
+        </div>
+      </div>
+
+      <!-- Killfeed / Event Log -->
+      <div id="killfeed" class="flex flex-col gap-1 text-[11px] font-semibold"></div>
+    </div>
+
+    <!-- Top Right: Minimap Radar + Quick Action Buttons -->
+    <div class="absolute top-3 right-3 flex flex-col items-end gap-2">
+      <!-- Minimap -->
+      <div class="relative w-28 h-28 sm:w-36 sm:h-36 rounded-2xl overflow-hidden border-2 border-amber-400/80 bg-slate-900/90 shadow-xl pointer-events-auto cursor-pointer" onclick="toggleMapModal()">
+        <canvas id="minimapCanvas" width="144" height="144" class="w-full h-full"></canvas>
+        <div class="absolute bottom-1 left-1.5 text-[9px] font-bold bg-slate-950/80 px-1.5 py-0.5 rounded text-amber-300">[M] MAP</div>
+      </div>
+
+      <!-- Top Action Bar (Clickable on both PC & Touch) -->
+      <div class="flex flex-wrap justify-end gap-1.5 pointer-events-auto">
+        <button onclick="toggleSpawnMenu()" class="px-2.5 py-1.5 rounded-xl bg-sky-500 text-slate-950 font-bold text-xs comic-btn" title="Spawn Menu (Q)">
+          📦 [Q] <span class="hidden sm:inline" data-i18n="hud_spawn">Spawn</span>
+        </button>
+        <button onclick="toggleMapModal()" class="px-2.5 py-1.5 rounded-xl bg-amber-400 text-slate-950 font-bold text-xs comic-btn" title="Map & Lore (M)">
+          🗺️ [M] <span class="hidden sm:inline" data-i18n="hud_map">Lore</span>
+        </button>
+        <button onclick="toggleCameraView()" class="px-2.5 py-1.5 rounded-xl bg-purple-500 text-white font-bold text-xs comic-btn" title="3rd Person (V)">
+          🎥 [V]
+        </button>
+        <button onclick="toggleAudioMute()" id="muteBtn" class="px-2.5 py-1.5 rounded-xl bg-slate-800 text-white font-bold text-xs comic-btn">
+          🔊
+        </button>
+        <button onclick="togglePauseMenu()" class="px-2.5 py-1.5 rounded-xl bg-slate-800 text-white font-bold text-xs comic-btn">
+          ⚙️
+        </button>
+      </div>
+    </div>
+
+    <!-- Center Crosshair & Interaction Prompt -->
+    <div id="crosshair" class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 flex flex-col items-center">
+      <div class="w-5 h-5 relative flex items-center justify-center">
+        <div class="w-1.5 h-1.5 rounded-full bg-amber-400 border border-slate-950"></div>
+        <div class="absolute top-0 w-0.5 h-1.5 bg-white/80"></div>
+        <div class="absolute bottom-0 w-0.5 h-1.5 bg-white/80"></div>
+        <div class="absolute left-0 h-0.5 w-1.5 bg-white/80"></div>
+        <div class="absolute right-0 h-0.5 w-1.5 bg-white/80"></div>
+      </div>
+      <div id="interactPrompt" class="hidden mt-3 px-3 py-1 rounded-full bg-slate-950/90 border border-amber-400 text-amber-300 text-xs font-bold">
+        [E] Drive Chicken Buggy
+      </div>
+    </div>
+
+    <!-- Bottom Center: Weapon Hotbar -->
+    <div class="absolute bottom-3 left-1/2 -translate-x-1/2 flex items-center gap-1.5 sm:gap-2 pointer-events-auto bg-slate-900/85 backdrop-blur-md p-1.5 rounded-2xl border-2 border-slate-700">
+      <button onclick="selectWeapon(0)" id="wep-0" class="wep-slot px-2.5 py-1.5 rounded-xl bg-amber-500 text-slate-950 font-bold text-xs flex flex-col items-center min-w-[54px] sm:min-w-[74px]">
+        <span>🐔 <span class="hidden sm:inline" data-i18n="w_blaster">Blaster</span></span>
+        <span class="text-[9px] opacity-80">[1]</span>
+      </button>
+      <button onclick="selectWeapon(1)" id="wep-1" class="wep-slot px-2.5 py-1.5 rounded-xl bg-slate-800 text-slate-200 font-bold text-xs flex flex-col items-center min-w-[54px] sm:min-w-[74px]">
+        <span>🚀 <span class="hidden sm:inline" data-i18n="w_rpg">Ohio RPG</span></span>
+        <span class="text-[9px] opacity-80">[2]</span>
+      </button>
+      <button onclick="selectWeapon(2)" id="wep-2" class="wep-slot px-2.5 py-1.5 rounded-xl bg-slate-800 text-slate-200 font-bold text-xs flex flex-col items-center min-w-[54px] sm:min-w-[74px]">
+        <span>🧲 <span class="hidden sm:inline" data-i18n="w_grav">PhysGun</span></span>
+        <span class="text-[9px] opacity-80">[3]</span>
+      </button>
+      <button onclick="selectWeapon(3)" id="wep-3" class="wep-slot px-2.5 py-1.5 rounded-xl bg-slate-800 text-slate-200 font-bold text-xs flex flex-col items-center min-w-[54px] sm:min-w-[74px]">
+        <span>⚡ <span class="hidden sm:inline" data-i18n="w_laser">SkibidiBeam</span></span>
+        <span class="text-[9px] opacity-80">[4]</span>
+      </button>
+      <button onclick="selectWeapon(4)" id="wep-4" class="wep-slot px-2.5 py-1.5 rounded-xl bg-slate-800 text-slate-200 font-bold text-xs flex flex-col items-center min-w-[54px] sm:min-w-[74px]">
+        <span>🥚 <span class="hidden sm:inline" data-i18n="w_egg">EggNade</span></span>
+        <span class="text-[9px] opacity-80">[5]</span>
+      </button>
+    </div>
+
+    <!-- MOBILE / IPAD DUAL JOYSTICK & ACTION BUTTONS -->
+    <div id="mobileControls" class="hidden fixed inset-0 pointer-events-none z-25">
+      <!-- Left Move Joystick -->
+      <div id="moveJoyZone" class="absolute bottom-20 left-5 pointer-events-auto">
+        <div class="joy-base" id="moveJoyBase">
+          <div class="joy-stick" id="moveJoyStick"></div>
+        </div>
+      </div>
+
+      <!-- Right Look Joystick + Fire/Jump Buttons -->
+      <div class="absolute bottom-20 right-5 flex flex-col items-end gap-3 pointer-events-auto">
+        <div class="flex items-center gap-2">
+          <button id="mobInteractBtn" onclick="interactAction()" class="w-12 h-12 rounded-full bg-emerald-500 text-slate-950 font-bold text-sm comic-btn">E</button>
+          <button id="mobJumpBtn" class="w-14 h-14 rounded-full bg-sky-400 text-slate-950 font-bold text-sm comic-btn">JUMP</button>
+          <button id="mobFireBtn" class="w-16 h-16 rounded-full bg-red-500 text-white font-bold text-sm comic-btn shadow-lg">🔥 FIRE</button>
+        </div>
+        <div id="lookJoyZone">
+          <div class="joy-base" id="lookJoyBase">
+            <div class="joy-stick" id="lookJoyStick"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- GMOD SPAWN MENU MODAL [Q] -->
+  <div id="spawnMenuModal" class="fixed inset-0 z-30 hidden items-center justify-center p-3 sm:p-6 bg-slate-950/75 backdrop-blur-sm">
+    <div class="w-full max-w-4xl max-h-[88vh] flex flex-col bg-slate-900/95 rounded-3xl comic-border p-4 sm:p-6">
+      <div class="flex items-center justify-between pb-3 mb-3 border-b-2 border-slate-700">
+        <div class="flex items-center gap-2">
+          <span class="text-2xl">📦</span>
+          <div>
+            <h2 class="text-lg sm:text-xl font-bold text-sky-400" data-i18n="spawn_title">PaloGallo GMod Spawn Menu</h2>
+            <p class="text-xs text-slate-400" data-i18n="spawn_sub">Spawn Skibidi armies, Alliance Titans, Chicken Gun props & vehicles!</p>
+          </div>
+        </div>
+        <button onclick="toggleSpawnMenu(false)" class="px-3 py-1.5 rounded-xl bg-red-500 text-white font-bold text-sm comic-btn">✕ [Q]</button>
+      </div>
+
+      <!-- Category Tabs -->
+      <div class="flex flex-wrap gap-2 mb-4">
+        <button onclick="switchSpawnTab('skibidi')" id="tab-skibidi" class="spawn-tab px-3.5 py-2 rounded-xl bg-emerald-500 text-slate-950 font-bold text-xs sm:text-sm comic-btn">
+          🚽 <span data-i18n="tab_skibidi">Skibidi Army</span>
+        </button>
+        <button onclick="switchSpawnTab('alliance')" id="tab-alliance" class="spawn-tab px-3.5 py-2 rounded-xl bg-slate-800 text-slate-200 font-bold text-xs sm:text-sm comic-btn">
+          📹 <span data-i18n="tab_alliance">Alliance & Titans</span>
+        </button>
+        <button onclick="switchSpawnTab('props')" id="tab-props" class="spawn-tab px-3.5 py-2 rounded-xl bg-slate-800 text-slate-200 font-bold text-xs sm:text-sm comic-btn">
+          🐓 <span data-i18n="tab_props">Chicken Props & Vehicles</span>
+        </button>
+        <button onclick="switchSpawnTab('tools')" id="tab-tools" class="spawn-tab px-3.5 py-2 rounded-xl bg-slate-800 text-slate-200 font-bold text-xs sm:text-sm comic-btn">
+          🛠️ <span data-i18n="tab_tools">Sandbox Tools</span>
+        </button>
+      </div>
+
+      <!-- Spawn Grid -->
+      <div id="spawnGrid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3 overflow-y-auto pr-1 flex-1"></div>
+    </div>
+  </div>
+
+  <!-- PALOGALLO MAP & LORE CODEX MODAL [M] -->
+  <div id="mapLoreModal" class="fixed inset-0 z-30 hidden items-center justify-center p-3 sm:p-6 bg-slate-950/80 backdrop-blur-sm">
+    <div class="w-full max-w-5xl max-h-[90vh] flex flex-col bg-slate-900/95 rounded-3xl comic-border p-4 sm:p-6">
+      <div class="flex items-center justify-between pb-3 mb-3 border-b-2 border-slate-700">
+        <div>
+          <h2 class="text-lg sm:text-2xl font-bold text-amber-400" data-i18n="map_title">🗺️ PaloGallo Empire Map & Brainrot Lore Codex</h2>
+          <p class="text-xs text-slate-400" data-i18n="map_sub">Click any region to fast-travel across Captain Gallo's territory!</p>
+        </div>
+        <button onclick="toggleMapModal(false)" class="px-3 py-1.5 rounded-xl bg-red-500 text-white font-bold text-sm comic-btn">✕ [M]</button>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-5 gap-4 overflow-y-auto flex-1 pr-1">
+        <!-- Interactive Illustrated Vector Map of PaloGallo -->
+        <div class="lg:col-span-3 bg-sky-950/70 rounded-2xl border-2 border-amber-400/60 p-3 flex flex-col justify-between">
+          <div class="text-center text-xs font-bold text-amber-300 uppercase tracking-wider mb-1">
+            PALOGALLO: THE ULTIMATE BRAINROT EMPIRE (BUILT ON RUSSIA)
+          </div>
+          <svg id="palogalloSvgMap" viewBox="0 0 640 340" class="w-full h-auto rounded-xl bg-sky-900/60 border border-sky-700">
+            <!-- Stylized PaloGallo Landmass Silhouette (Russia-inspired wide landmass) -->
+            <path d="M45,140 L75,95 L130,85 L175,65 L240,75 L310,60 L390,55 L470,45 L555,35 L615,65 L590,115 L555,145 L565,215 L535,260 L495,230 L450,255 L385,265 L325,280 L255,270 L195,265 L135,250 L85,260 L55,215 Z"
+              fill="#86efac" stroke="#0f172a" stroke-width="4" />
+            <!-- Biome Patches -->
+            <!-- North Ice -->
+            <path d="M175,65 L240,75 L310,60 L390,55 L470,45 L440,95 L220,100 Z" fill="#e0f2fe" opacity="0.9"/>
+            <!-- West Skibidigrad -->
+            <circle cx="110" cy="155" r="42" fill="#cbd5e1" opacity="0.85"/>
+            <!-- South-West Gallo HQ -->
+            <circle cx="135" cy="220" r="34" fill="#fca5a5" opacity="0.85"/>
+            <!-- Central Bombardino Wasteland -->
+            <ellipse cx="275" cy="175" rx="68" ry="44" fill="#fde047" opacity="0.75"/>
+            <!-- South Maranza Steppes & Tralalero Mountains -->
+            <path d="M235,255 L295,220 L365,255 L325,280 Z" fill="#d97706" opacity="0.8"/>
+            <!-- East Taiga & Badlands -->
+            <ellipse cx="455" cy="145" rx="65" ry="48" fill="#4ade80" opacity="0.8"/>
+            <!-- Far East Vladivo-Chicken -->
+            <circle cx="545" cy="215" r="28" fill="#38bdf8" opacity="0.85"/>
+
+            <!-- Ocean Labels -->
+            <text x="55" y="45" fill="#7dd3fc" font-size="11" font-weight="bold">THE MARANZA OCEAN</text>
+            <text x="515" y="165" fill="#7dd3fc" font-size="10" font-weight="bold">MARE DEL TRALALERO</text>
+
+            <!-- Clickable Region Pins -->
+            <g class="cursor-pointer" onclick="fastTravelTo('skibidigrad')">
+              <circle cx="105" cy="150" r="14" fill="#ef4444" stroke="#0f172a" stroke-width="3"/>
+              <text x="105" y="155" text-anchor="middle" font-size="13">🚽</text>
+              <text x="105" y="176" text-anchor="middle" fill="#0f172a" font-size="10" font-weight="bold">SKIBIDIGRAD</text>
+            </g>
+            <g class="cursor-pointer" onclick="fastTravelTo('gallohq')">
+              <circle cx="135" cy="220" r="14" fill="#f59e0b" stroke="#0f172a" stroke-width="3"/>
+              <text x="135" y="225" text-anchor="middle" font-size="13">🐓</text>
+              <text x="135" y="245" text-anchor="middle" fill="#0f172a" font-size="10" font-weight="bold">GALLO HQ</text>
+            </g>
+            <g class="cursor-pointer" onclick="fastTravelTo('tundra')">
+              <circle cx="315" cy="72" r="14" fill="#38bdf8" stroke="#0f172a" stroke-width="3"/>
+              <text x="315" y="77" text-anchor="middle" font-size="13">🦈</text>
+              <text x="315" y="98" text-anchor="middle" fill="#0f172a" font-size="10" font-weight="bold">TRALALERO ICE</text>
+            </g>
+            <g class="cursor-pointer" onclick="fastTravelTo('bombardino')">
+              <circle cx="275" cy="168" r="14" fill="#a855f7" stroke="#0f172a" stroke-width="3"/>
+              <text x="275" y="173" text-anchor="middle" font-size="13">☕</text>
+              <text x="275" y="194" text-anchor="middle" fill="#0f172a" font-size="10" font-weight="bold">BOMBARDINO PLAINS</text>
+            </g>
+            <g class="cursor-pointer" onclick="fastTravelTo('maranza')">
+              <circle cx="305" cy="245" r="14" fill="#f97316" stroke="#0f172a" stroke-width="3"/>
+              <text x="305" y="250" text-anchor="middle" font-size="13">⛰️</text>
+              <text x="305" y="270" text-anchor="middle" fill="#0f172a" font-size="10" font-weight="bold">MARANZA STEPPES</text>
+            </g>
+            <g class="cursor-pointer" onclick="fastTravelTo('taiga')">
+              <circle cx="455" cy="140" r="14" fill="#22c55e" stroke="#0f172a" stroke-width="3"/>
+              <text x="455" y="145" text-anchor="middle" font-size="13">🌲</text>
+              <text x="455" y="166" text-anchor="middle" fill="#0f172a" font-size="10" font-weight="bold">BRAINROT TAIGA</text>
+            </g>
+            <g class="cursor-pointer" onclick="fastTravelTo('vladivo')">
+              <circle cx="545" cy="215" r="14" fill="#0ea5e9" stroke="#0f172a" stroke-width="3"/>
+              <text x="545" y="220" text-anchor="middle" font-size="13">🚢</text>
+              <text x="545" y="241" text-anchor="middle" fill="#0f172a" font-size="10" font-weight="bold">VLADIVO-CHICKEN</text>
+            </g>
+          </svg>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5 mt-2" id="fastTravelButtons"></div>
+        </div>
+
+        <!-- Lore & Story Panel -->
+        <div class="lg:col-span-2 bg-slate-800/90 rounded-2xl border-2 border-slate-700 p-4 flex flex-col gap-3 overflow-y-auto">
+          <div class="bg-amber-500/15 border border-amber-400/50 rounded-xl p-3">
+            <h3 class="font-bold text-amber-300 text-sm mb-1" data-i18n="lore_leader_title">👑 Supreme Leader: Captain Gallo</h3>
+            <p class="text-xs text-slate-200 leading-relaxed" data-i18n="lore_leader_body">
+              Born from an Ohio Dimensional Rift atop the old Russian steppes, Captain Gallo united the Chicken Gun roosters, Gen Alpha brainrot citizens, and Tralalero Tralala anomalies into the mighty PaloGallo Empire.
+            </p>
+          </div>
+          <div class="bg-sky-500/15 border border-sky-400/50 rounded-xl p-3">
+            <h3 class="font-bold text-sky-300 text-sm mb-1" data-i18n="lore_war_title">⚔️ The Skibidi vs. Titan Alliance War</h3>
+            <p class="text-xs text-slate-200 leading-relaxed" data-i18n="lore_war_body">
+              From the porcelain towers of Skibidigrad to the Cappuccino Tundra, G-Man Toilet's legions clash with Titan Cameraman, Titan Speakerman, and Titan Cinemaman. Use your [Q] Spawn Menu to command either army!
+            </p>
+          </div>
+          <div class="bg-purple-500/15 border border-purple-400/50 rounded-xl p-3">
+            <h3 class="font-bold text-purple-300 text-sm mb-1" data-i18n="lore_anomaly_title">🌀 Ohio & Italian Brainrot Anomalies</h3>
+            <p class="text-xs text-slate-200 leading-relaxed" data-i18n="lore_anomaly_body">
+              Beware the Maranza Steppes, Bombardino Crater Plains, and glowing Ohio Cubes—gravity distortions allow Physics Guns to fling giant toilets and buggies across the horizon.
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- PAUSE / SETTINGS OVERLAY [ESC / Gear] -->
+  <div id="pauseModal" class="fixed inset-0 z-30 hidden items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm">
+    <div class="w-full max-w-md bg-slate-900 rounded-3xl comic-border p-5">
+      <h2 class="text-xl font-bold text-amber-400 mb-4" data-i18n="pause_title">⚙️ PaloGallo Command Menu</h2>
+      <div class="space-y-3 text-sm">
+        <div class="flex items-center justify-between bg-slate-800 p-3 rounded-xl">
+          <span data-i18n="pause_lang">Language / Idioma</span>
+          <div class="flex gap-1">
+            <button onclick="setLanguage('en')" class="px-2.5 py-1 rounded bg-amber-400 text-slate-950 font-bold text-xs">EN</button>
+            <button onclick="setLanguage('es')" class="px-2.5 py-1 rounded bg-slate-700 text-white font-bold text-xs">ES</button>
+          </div>
+        </div>
+        <div class="flex items-center justify-between bg-slate-800 p-3 rounded-xl">
+          <span data-i18n="pause_controls">Controls Mode</span>
+          <div class="flex gap-1">
+            <button onclick="setDeviceMode('pc')" class="px-2.5 py-1 rounded bg-sky-400 text-slate-950 font-bold text-xs">PC</button>
+            <button onclick="setDeviceMode('mobile')" class="px-2.5 py-1 rounded bg-slate-700 text-white font-bold text-xs">Touch</button>
+          </div>
+        </div>
+        <div class="bg-slate-800 p-3 rounded-xl">
+          <div class="text-xs text-slate-400 mb-1" data-i18n="pause_room">Your PeerJS Room ID:</div>
+          <div class="flex gap-2">
+            <input id="pausePeerId" type="text" readonly class="flex-1 bg-slate-950 px-2.5 py-1 rounded text-xs mono text-amber-300" />
+            <button onclick="copyMyPeerId()" class="px-2.5 py-1 rounded bg-slate-700 text-xs font-bold" data-i18n="copy_btn">Copy</button>
+          </div>
+        </div>
+        <button onclick="respawnPlayer()" class="w-full py-2.5 rounded-xl bg-emerald-500 text-slate-950 font-bold comic-btn" data-i18n="respawn_btn">
+          🔄 Respawn at Skibidigrad
+        </button>
+        <button onclick="togglePauseMenu(false)" class="w-full py-2.5 rounded-xl bg-amber-400 text-slate-950 font-bold comic-btn" data-i18n="resume_btn">
+          ▶️ Resume Battle
+        </button>
+      </div>
+    </div>
+  </div>
+
+<script>
+/* ============================================================================
+   1. BILINGUAL LOCALIZATION SYSTEM (ENGLISH & SPANISH)
+   ============================================================================ */
+let currentLang = 'en';
+const I18N = {
+  en: {
+    subtitle_tag: "CAPTAIN GALLO'S ULTIMATE BRAINROT EMPIRE",
+    hero_desc: "Chicken Gun physics meets GMod Spawn Menu & Skibidi vs Titan warfare across the entire map of PaloGallo!",
+    profile_title: "Soldier & Avatar Setup",
+    nickname_label: "Player Nickname",
+    avatar_label: "Choose Your Avatar",
+    av_chicken: "Gallo Soldier",
+    av_camera: "Cameraman",
+    av_skibidi: "Skibidi Agent",
+    mp_title: "PeerJS P2P Multiplayer",
+    mp_desc: "Share your Room ID with friends to play together, or paste a friend's ID to join!",
+    copy_btn: "Copy",
+    join_btn: "Join Room",
+    ctrl_move: "Move & Sprint",
+    ctrl_spawn: "GMod Spawn Menu",
+    ctrl_map: "PaloGallo Map & Lore",
+    ctrl_weap: "Weapons & 3rd Person",
+    deploy_btn: "DEPLOY TO PALOGALLO",
+    hud_spawn: "Spawn",
+    hud_map: "Lore",
+    w_blaster: "Blaster",
+    w_rpg: "Ohio RPG",
+    w_grav: "PhysGun",
+    w_laser: "SkibidiBeam",
+    w_egg: "EggNade",
+    spawn_title: "PaloGallo GMod Spawn Menu",
+    spawn_sub: "Spawn Skibidi armies, Alliance Titans, Chicken Gun props & vehicles!",
+    tab_skibidi: "Skibidi Army",
+    tab_alliance: "Alliance & Titans",
+    tab_props: "Chicken Props & Vehicles",
+    tab_tools: "Sandbox Tools",
+    map_title: "🗺️ PaloGallo Empire Map & Brainrot Lore Codex",
+    map_sub: "Click any region to fast-travel across Captain Gallo's territory!",
+    lore_leader_title: "👑 Supreme Leader: Captain Gallo",
+    lore_leader_body: "Born from an Ohio Dimensional Rift atop the old Russian steppes, Captain Gallo united the Chicken Gun roosters, Gen Alpha brainrot citizens, and Tralalero Tralala anomalies into the mighty PaloGallo Empire.",
+    lore_war_title: "⚔️ The Skibidi vs. Titan Alliance War",
+    lore_war_body: "From the porcelain towers of Skibidigrad to the Cappuccino Tundra, G-Man Toilet's legions clash with Titan Cameraman, Titan Speakerman, and Titan Cinemaman. Use your [Q] Spawn Menu to command either army!",
+    lore_anomaly_title: "🌀 Ohio & Italian Brainrot Anomalies",
+    lore_anomaly_body: "Beware the Maranza Steppes, Bombardino Crater Plains, and glowing Ohio Cubes—gravity distortions allow Physics Guns to fling giant toilets and buggies across the horizon.",
+    pause_title: "⚙️ PaloGallo Command Menu",
+    pause_lang: "Language / Idioma",
+    pause_controls: "Controls Mode",
+    pause_room: "Your PeerJS Room ID:",
+    respawn_btn: "🔄 Respawn at Skibidigrad",
+    resume_btn: "▶️ Resume Battle",
+    drive_prompt: "[E] Drive Chicken Buggy",
+    exit_prompt: "[E] Exit Chicken Buggy",
+    copied_msg: "Room ID copied to clipboard!",
+    spawned_msg: "Spawned: ",
+    cleared_msg: "Cleared all spawned entities!"
+  },
+  es: {
+    subtitle_tag: "EL IMPERIO BRAINROT SUPREMO DEL CAPITÁN GALLO",
+    hero_desc: "¡Físicas de Chicken Gun + Menú Spawn estilo GMod y guerra Skibidi vs Titanes en todo el mapa de PaloGallo!",
+    profile_title: "Configuración de Soldado y Avatar",
+    nickname_label: "Apodo del Jugador",
+    avatar_label: "Elige tu Avatar",
+    av_chicken: "Soldado Gallo",
+    av_camera: "Cameraman",
+    av_skibidi: "Agente Skibidi",
+    mp_title: "Multijugador P2P PeerJS",
+    mp_desc: "¡Comparte tu ID de Sala con amigos para jugar juntos, o pega el ID de un amigo para unirte!",
+    copy_btn: "Copiar",
+    join_btn: "Unirse",
+    ctrl_move: "Mover y Correr",
+    ctrl_spawn: "Menú Spawn GMod",
+    ctrl_map: "Mapa e Historia PaloGallo",
+    ctrl_weap: "Armas y 3ra Persona",
+    deploy_btn: "DESPLEGAR EN PALOGALLO",
+    hud_spawn: "Crear",
+    hud_map: "Mapa",
+    w_blaster: "Bláster",
+    w_rpg: "RPG Ohio",
+    w_grav: "ArmaFísica",
+    w_laser: "RayoSkibidi",
+    w_egg: "HuevoBomba",
+    spawn_title: "Menú Spawn GMod de PaloGallo",
+    spawn_sub: "¡Invoca ejércitos Skibidi, Titanes de la Alianza, objetos Chicken Gun y vehículos!",
+    tab_skibidi: "Ejército Skibidi",
+    tab_alliance: "Alianza y Titanes",
+    tab_props: "Objetos y Vehículos",
+    tab_tools: "Herramientas Sandbox",
+    map_title: "🗺️ Mapa del Imperio PaloGallo y Códice de Lore",
+    map_sub: "¡Haz clic en cualquier región para viajar rápido por el territorio del Capitán Gallo!",
+    lore_leader_title: "👑 Líder Supremo: Capitán Gallo",
+    lore_leader_body: "Nacido de una Grieta Dimensional de Ohio sobre las antiguas estepas rusas, el Capitán Gallo unió a los gallos de Chicken Gun, ciudadanos Gen Alpha brainrot y anomalías Tralalero Tralala en el poderoso Imperio PaloGallo.",
+    lore_war_title: "⚔️ Guerra Skibidi vs. Alianza de Titanes",
+    lore_war_body: "Desde las torres de porcelana de Skibidigrad hasta la Tundra Cappuccino, las legiones de G-Man Toilet chocan con Titan Cameraman, Titan Speakerman y Titan Cinemaman. ¡Usa el menú [Q] para comandar ambos bandos!",
+    lore_anomaly_title: "🌀 Anomalías de Ohio y Brainrot Italiano",
+    lore_anomaly_body: "Cuidado con las Estepas Maranza, las Llanuras Bombardino y los Cubos de Ohio: las distorsiones gravitatorias permiten lanzar inodoros gigantes y buggies por los aires.",
+    pause_title: "⚙️ Menú de Mando PaloGallo",
+    pause_lang: "Idioma / Language",
+    pause_controls: "Modo de Controles",
+    pause_room: "Tu ID de Sala PeerJS:",
+    respawn_btn: "🔄 Reaparecer en Skibidigrad",
+    resume_btn: "▶️ Reanudar Batalla",
+    drive_prompt: "[E] Conducir Buggy Gallo",
+    exit_prompt: "[E] Salir del Buggy Gallo",
+    copied_msg: "¡ID de Sala copiado al portapapeles!",
+    spawned_msg: "Invocado: ",
+    cleared_msg: "¡Todas las entidades eliminadas!"
+  }
+};
+
+function t(key) {
+  return (I18N[currentLang] && I18N[currentLang][key]) || I18N.en[key] || key;
+}
+
+function setLanguage(lang) {
+  currentLang = lang;
+  document.getElementById('langEnBtn').className = lang === 'en'
+    ? 'px-3 py-1 text-xs font-bold bg-amber-400 text-slate-950'
+    : 'px-3 py-1 text-xs font-bold bg-slate-800 text-slate-300';
+  document.getElementById('langEsBtn').className = lang === 'es'
+    ? 'px-3 py-1 text-xs font-bold bg-amber-400 text-slate-950'
+    : 'px-3 py-1 text-xs font-bold bg-slate-800 text-slate-300';
+
+  document.querySelectorAll('[data-i18n]').forEach(el => {
+    const key = el.getAttribute('data-i18n');
+    if (I18N[lang][key]) el.textContent = I18N[lang][key];
+  });
+  renderSpawnGrid();
+  renderFastTravelButtons();
+}
+
+/* ============================================================================
+   2. PROCEDURAL WEB AUDIO SYNTHESIZER (ZERO EXTERNAL FILES)
+   ============================================================================ */
+class SoundEngine {
+  constructor() {
+    this.ctx = null;
+    this.muted = false;
+    this.bgInterval = null;
+  }
+  init() {
+    if (!this.ctx) {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      this.ctx = new AudioCtx();
+    }
+    if (this.ctx.state === 'suspended') this.ctx.resume();
+  }
+  toggleMute() {
+    this.muted = !this.muted;
+    document.getElementById('muteBtn').textContent = this.muted ? '🔇' : '🔊';
+  }
+  playTone(freq, endFreq, duration, type = 'sawtooth', vol = 0.15) {
+    if (this.muted) return;
+    this.init();
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, now);
+    if (endFreq) osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), now + duration);
+    gain.gain.setValueAtTime(vol, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+    osc.connect(gain);
+    gain.connect(this.ctx.destination);
+    osc.start(now);
+    osc.stop(now + duration);
+  }
+  playNoise(duration, vol = 0.2, filterFreq = 800) {
+    if (this.muted) return;
+    this.init();
+    const bufferSize = this.ctx.sampleRate * duration;
+    const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < bufferSize; i++) data[i] = Math.random() * 2 - 1;
+    const noise = this.ctx.createBufferSource();
+    noise.buffer = buffer;
+    const filter = this.ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.value = filterFreq;
+    const gain = this.ctx.createGain();
+    gain.gain.setValueAtTime(vol, this.ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + duration);
+    noise.connect(filter);
+    filter.connect(gain);
+    gain.connect(this.ctx.destination);
+    noise.start();
+  }
+  shootBlaster() {
+    this.playTone(620, 140, 0.11, 'square', 0.12);
+    this.playTone(900, 300, 0.06, 'triangle', 0.08);
+  }
+  shootRPG() {
+    this.playNoise(0.35, 0.22, 600);
+    this.playTone(180, 55, 0.35, 'sawtooth', 0.16);
+  }
+  explosion() {
+    this.playNoise(0.65, 0.38, 320);
+    this.playTone(110, 28, 0.55, 'sawtooth', 0.25);
+  }
+  shootLaser() {
+    this.playTone(1200, 280, 0.16, 'sawtooth', 0.12);
+  }
+  physGunGrab() {
+    this.playTone(220, 440, 0.15, 'sine', 0.12);
+  }
+  physGunPunt() {
+    this.playTone(520, 110, 0.22, 'square', 0.18);
+  }
+  chickenCluck() {
+    this.playTone(480, 680, 0.07, 'triangle', 0.12);
+    setTimeout(() => this.playTone(620, 310, 0.11, 'sawtooth', 0.12), 75);
+  }
+  titanBass() {
+    this.playTone(95, 42, 0.45, 'sawtooth', 0.22);
+    setTimeout(() => this.playTone(130, 55, 0.4, 'square', 0.15), 140);
+  }
+  uiClick() {
+    this.playTone(520, 740, 0.06, 'sine', 0.09);
+  }
+}
+const sfx = new SoundEngine();
+
+/* ============================================================================
+   3. GAME STATE, REGIONS & GLOBAL VARIABLES
+   ============================================================================ */
+let deviceMode = 'pc';
+let selectedAvatar = 'chicken';
+let gameStarted = false;
+let isThirdPerson = false;
+let currentWeapon = 0;
+let aiWarActive = true;
+
+// PaloGallo Map Regions (Mapped onto a 900 x 520 3D world resembling PaloGallo/Russia)
+const REGIONS = [
+  { id: 'skibidigrad', nameEn: 'Skibidigrad (Capital)', nameEs: 'Skibidigrad (Capital)', x: -260, z: -20, color: 0x94a3b8 },
+  { id: 'gallohq',     nameEn: 'Official Gallo HQ',     nameEs: 'Cuartel Oficial Gallo',   x: -220, z: 120, color: 0xef4444 },
+  { id: 'tundra',      nameEn: 'Cappuccino Tundra & Ice', nameEs: 'Tundra Cappuccino y Hielo', x: 0, z: -175, color: 0xe0f2fe },
+  { id: 'bombardino',  nameEn: 'Bombardino Plains',     nameEs: 'Llanuras Bombardino',     x: -25, z: 15,  color: 0xfacc15 },
+  { id: 'maranza',     nameEn: 'Maranza Steppes',       nameEs: 'Estepas Maranza',         x: 35,  z: 165, color: 0xf97316 },
+  { id: 'taiga',       nameEn: 'Brainrot Taiga',        nameEs: 'Taiga Brainrot',          x: 220, z: -40, color: 0x22c55e },
+  { id: 'vladivo',     nameEn: 'Vladivo-Chicken Port',  nameEs: 'Puerto Vladivo-Chicken',  x: 345, z: 115, color: 0x0ea5e9 }
+];
+
+const playerState = {
+  name: 'GalloSoldier',
+  hp: 100,
+  maxHp: 100,
+  pos: new THREE.Vector3(-250, 4, 15),
+  vel: new THREE.Vector3(0, 0, 0),
+  yaw: -Math.PI / 2,
+  pitch: 0,
+  onGround: false,
+  drivingVehicle: null
+};
+
+const keys = {};
+const joyMove = { x: 0, y: 0 };
+const joyLook = { x: 0, y: 0 };
+let mobileFiring = false;
+let grabbedEntity = null;
+let grabDistance = 12;
+
+// Dynamic Lists
+const spawnedEntities = []; // { id, type, faction, name, mesh, hp, maxHp, vel, isVehicle, radius, height, attackCooldown }
+const projectiles = [];     // { mesh, vel, life, type, ownerId, damage, radius }
+const particles = [];       // { mesh, vel, life, maxLife, scaleRate }
+const remotePlayers = {};   // peerId -> { mesh, name, avatar, targetPos, targetYaw }
+
+/* ============================================================================
+   4. UI HELPERS & DEVICE DETECTION
+   ============================================================================ */
+function showToast(msg, bgClass = 'bg-amber-400 text-slate-950') {
+  const container = document.getElementById('toastContainer');
+  const el = document.createElement('div');
+  el.className = `px-4 py-1.5 rounded-full font-bold text-xs sm:text-sm comic-border ${bgClass} transition-opacity duration-300`;
+  el.textContent = msg;
+  container.appendChild(el);
+  setTimeout(() => {
+    el.style.opacity = '0';
+    setTimeout(() => el.remove(), 300);
+  }, 2400);
+}
+
+function addKillfeed(text, color = 'text-amber-300') {
+  const kf = document.getElementById('killfeed');
+  const item = document.createElement('div');
+  item.className = `px-2.5 py-1 rounded-lg bg-slate-950/80 border border-slate-700/80 ${color} backdrop-blur-sm`;
+  item.textContent = text;
+  kf.prepend(item);
+  while (kf.children.length > 4) kf.lastChild.remove();
+  setTimeout(() => { if (item.parentNode) item.remove(); }, 5000);
+}
+
+function setDeviceMode(mode) {
+  deviceMode = mode;
+  document.getElementById('modePcBtn').className = mode === 'pc'
+    ? 'px-3 py-1 text-xs font-bold bg-sky-400 text-slate-950'
+    : 'px-3 py-1 text-xs font-bold bg-slate-800 text-slate-300';
+  document.getElementById('modeMobileBtn').className = mode === 'mobile'
+    ? 'px-3 py-1 text-xs font-bold bg-sky-400 text-slate-950'
+    : 'px-3 py-1 text-xs font-bold bg-slate-800 text-slate-300';
+
+  const mobEl = document.getElementById('mobileControls');
+  if (gameStarted && mode === 'mobile') {
+    mobEl.classList.remove('hidden');
+  } else {
+    mobEl.classList.add('hidden');
+  }
+}
+
+// Auto-detect iPad / Tablet / Mobile touch devices
+if ('ontouchstart' in window || navigator.maxTouchPoints > 0) {
+  setDeviceMode('mobile');
+}
+
+function selectAvatar(av) {
+  selectedAvatar = av;
+  sfx.uiClick();
+  ['chicken', 'cameraman', 'skibidi'].forEach(id => {
+    const btn = document.getElementById(`av-${id}`);
+    if (id === av) {
+      btn.className = 'avatar-btn p-2 rounded-xl bg-amber-500/25 border-2 border-amber-400 text-center';
+    } else {
+      btn.className = 'avatar-btn p-2 rounded-xl bg-slate-900 border-2 border-slate-700 text-center';
+    }
+  });
+}
+
+/* ============================================================================
+   5. THREE.JS SCENE, PROCEDURAL TEXTURES & PALOGALLO WORLD BUILDER
+   ============================================================================ */
+const canvas = document.getElementById('gameCanvas');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x7dd3fc);
+scene.fog = new THREE.FogExp2(0x93c5fd, 0.0014);
+
+const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.2, 1400);
+
+// Lighting
+const hemiLight = new THREE.HemisphereLight(0xffffff, 0x334155, 0.85);
+scene.add(hemiLight);
+
+const sunLight = new THREE.DirectionalLight(0xfffbeb, 1.15);
+sunLight.position.set(180, 320, 140);
+sunLight.castShadow = true;
+sunLight.shadow.mapSize.width = 2048;
+sunLight.shadow.mapSize.height = 2048;
+sunLight.shadow.camera.near = 10;
+sunLight.shadow.camera.far = 900;
+const d = 420;
+sunLight.shadow.camera.left = -d;
+sunLight.shadow.camera.right = d;
+sunLight.shadow.camera.top = d;
+sunLight.shadow.camera.bottom = -d;
+scene.add(sunLight);
+
+// Procedural Canvas Texture Generator
+function makeCanvasTex(drawFn, w = 256, h = 256) {
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  const ctx = c.getContext('2d');
+  drawFn(ctx, w, h);
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  return tex;
+}
+
+// Create PaloGallo Ground Map Texture (painted directly like the PaloGallo map!)
+const worldMapTex = makeCanvasTex((ctx, w, h) => {
+  // Base steppe grass
+  ctx.fillStyle = '#4ade80';
+  ctx.fillRect(0, 0, w, h);
+
+  // North Ice & Cappuccino Tundra (top strip)
+  ctx.fillStyle = '#e0f2fe';
+  ctx.fillRect(0, 0, w, h * 0.26);
+
+  // West Skibidigrad Concrete Urban Zone
+  ctx.fillStyle = '#94a3b8';
+  ctx.beginPath();
+  ctx.arc(w * 0.21, h * 0.46, w * 0.14, 0, Math.PI * 2);
+  ctx.fill();
+
+  // South-West Gallo HQ Red/Amber Garrison
+  ctx.fillStyle = '#f87171';
+  ctx.beginPath();
+  ctx.arc(w * 0.25, h * 0.73, w * 0.11, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Central Bombardino Wasteland & Cappuccino Plains
+  ctx.fillStyle = '#fde047';
+  ctx.beginPath();
+  ctx.ellipse(w * 0.47, h * 0.52, w * 0.16, h * 0.18, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // South Maranza Steppes & Tralalero Mountains
+  ctx.fillStyle = '#d97706';
+  ctx.fillRect(w * 0.35, h * 0.74, w * 0.32, h * 0.26);
+
+  // East Brainrot Taiga
+  ctx.fillStyle = '#16a34a';
+  ctx.fillRect(w * 0.65, h * 0.26, w * 0.35, h * 0.48);
+
+  // Far East Vladivo-Chicken Coastal Port
+  ctx.fillStyle = '#38bdf8';
+  ctx.fillRect(w * 0.84, h * 0.62, w * 0.16, h * 0.38);
+
+  // Grid & Roads connecting regions
+  ctx.strokeStyle = '#334155';
+  ctx.lineWidth = 10;
+  ctx.beginPath();
+  ctx.moveTo(w * 0.21, h * 0.46);
+  ctx.lineTo(w * 0.25, h * 0.73);
+  ctx.lineTo(w * 0.47, h * 0.52);
+  ctx.lineTo(w * 0.74, h * 0.42);
+  ctx.lineTo(w * 0.88, h * 0.72);
+  ctx.moveTo(w * 0.47, h * 0.52);
+  ctx.lineTo(w * 0.50, h * 0.16);
+  ctx.moveTo(w * 0.47, h * 0.52);
+  ctx.lineTo(w * 0.54, h * 0.82);
+  ctx.stroke();
+}, 1024, 1024);
+
+// Ocean surrounding PaloGallo
+const oceanGeo = new THREE.PlaneGeometry(2400, 2400);
+const oceanMat = new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.3, metalness: 0.1 });
+const oceanMesh = new THREE.Mesh(oceanGeo, oceanMat);
+oceanMesh.rotation.x = -Math.PI / 2;
+oceanMesh.position.y = -0.6;
+scene.add(oceanMesh);
+
+// PaloGallo Main Landmass (900 x 520)
+const landGeo = new THREE.BoxGeometry(900, 4, 520);
+const landMat = new THREE.MeshStandardMaterial({ map: worldMapTex, roughness: 0.85 });
+const landMesh = new THREE.Mesh(landGeo, landMat);
+landMesh.position.y = -2;
+landMesh.receiveShadow = true;
+scene.add(landMesh);
+
+// Static collidable architecture list for simple AABB checks
+const worldColliders = []; // { minX, maxX, minZ, maxZ, height }
+
+function addBoxStructure(x, y, z, w, h, d, color, addCollider = true) {
+  const geo = new THREE.BoxGeometry(w, h, d);
+  const mat = new THREE.MeshStandardMaterial({ color, roughness: 0.7 });
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.position.set(x, y + h / 2, z);
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  scene.add(mesh);
+  if (addCollider) {
+    worldColliders.push({
+      minX: x - w / 2, maxX: x + w / 2,
+      minZ: z - d / 2, maxZ: z + d / 2,
+      height: y + h
+    });
+  }
+  return mesh;
+}
+
+/* ============================================================================
+   6. PROCEDURAL 3D MODELS (SKIBIDI, TITANS, ROOSTERS, LANDMARKS)
+   ============================================================================ */
+// Face / Screen Canvas Textures
+const skibidiFaceTex = makeCanvasTex((ctx, w, h) => {
+  ctx.fillStyle = '#fed7aa';
+  ctx.fillRect(0, 0, w, h);
+  // Grinning eyes & mouth
+  ctx.fillStyle = '#0f172a';
+  ctx.beginPath(); ctx.arc(w*0.32, h*0.38, 18, 0, Math.PI*2); ctx.fill();
+  ctx.beginPath(); ctx.arc(w*0.68, h*0.38, 18, 0, Math.PI*2); ctx.fill();
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath(); ctx.arc(w*0.32, h*0.38, 7, 0, Math.PI*2); ctx.fill();
+  ctx.beginPath(); ctx.arc(w*0.68, h*0.38, 7, 0, Math.PI*2); ctx.fill();
+  // Big Skibidi grin
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(w*0.24, h*0.62, w*0.52, h*0.18);
+  ctx.strokeStyle = '#0f172a';
+  ctx.lineWidth = 6;
+  ctx.strokeRect(w*0.24, h*0.62, w*0.52, h*0.18);
+}, 128, 128);
+
+const tvScreenTex = makeCanvasTex((ctx, w, h) => {
+  ctx.fillStyle = '#3b0764';
+  ctx.fillRect(0, 0, w, h);
+  ctx.strokeStyle = '#c084fc';
+  ctx.lineWidth = 10;
+  ctx.strokeRect(8, 8, w-16, h-16);
+  ctx.fillStyle = '#e879f9';
+  ctx.font = 'bold 34px monospace';
+  ctx.textAlign = 'center';
+  ctx.fillText('THX >:)', w/2, h*0.58);
+}, 128, 128);
+
+// Build PaloGallo Map Landmarks across all 7 regions
+function buildPaloGalloLandmarks() {
+  // 1. SKIBIDIGRAD (West Capital: x=-260, z=-20)
+  // Giant Porcelain Toilet Fortress & Speaker Towers
+  for (let i = 0; i < 3; i++) {
+    const tx = -290 + i * 32;
+    const tz = -45 + (i % 2) * 20;
+    // Tank
+    addBoxStructure(tx, 0, tz - 10, 18, 34, 8, 0xf8fafc);
+    // Bowl
+    addBoxStructure(tx, 0, tz, 18, 16, 16, 0xe2e8f0);
+    // Giant Skibidi Head on center tower
+    if (i === 1) {
+      const head = new THREE.Mesh(
+        new THREE.CylinderGeometry(7, 7, 14, 16),
+        new THREE.MeshStandardMaterial({ map: skibidiFaceTex })
+      );
+      head.position.set(tx, 23, tz);
+      scene.add(head);
+    }
+  }
+  // Twin Giant Speaker Towers flanking Skibidigrad
+  [-315, -205].forEach(sx => {
+    addBoxStructure(sx, 0, -25, 14, 42, 14, 0x1e293b);
+    const woofer = new THREE.Mesh(
+      new THREE.CylinderGeometry(5, 5, 2, 16),
+      new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 0.5 })
+    );
+    woofer.rotation.x = Math.PI / 2;
+    woofer.position.set(sx, 32, -17);
+    scene.add(woofer);
+  });
+
+  // 2. OFFICIAL GALLO HQ (South-West: x=-220, z=120)
+  // Red & Gold Chicken Gun Garrison + Giant Rooster Statue
+  addBoxStructure(-220, 0, 120, 36, 14, 28, 0xb91c1c);
+  addBoxStructure(-220, 14, 120, 24, 10, 20, 0xf59e0b);
+  // Giant Golden Rooster Head Monument
+  const beak = new THREE.Mesh(new THREE.ConeGeometry(4, 10, 4), new THREE.MeshStandardMaterial({ color: 0xfbbf24 }));
+  beak.rotation.x = Math.PI / 2;
+  beak.position.set(-220, 20, 134);
+  scene.add(beak);
+  const comb = new THREE.Mesh(new THREE.BoxGeometry(3, 7, 12), new THREE.MeshStandardMaterial({ color: 0xdc2626 }));
+  comb.position.set(-220, 27, 120);
+  scene.add(comb);
+  // Barracks & Cover
+  addBoxStructure(-185, 0, 105, 16, 8, 12, 0x78350f);
+  addBoxStructure(-255, 0, 135, 16, 8, 12, 0x78350f);
+
+  // 3. CAPPUCCINO TUNDRA & ICE OF TRALALERO (North: x=0, z=-175)
+  // Icebergs, Frozen Toilets & Giant Cappuccino Cup
+  for (let i = 0; i < 6; i++) {
+    addBoxStructure(-140 + i * 55, 0, -170 - (i % 2) * 35, 26, 10 + (i % 3) * 8, 24, 0xbae6fd);
+  }
+  // Giant Cappuccino Cup Monument
+  const cup = new THREE.Mesh(
+    new THREE.CylinderGeometry(14, 10, 22, 20),
+    new THREE.MeshStandardMaterial({ color: 0x78350f })
+  );
+  cup.position.set(-40, 11, -165);
+  cup.castShadow = true;
+  scene.add(cup);
+  const foam = new THREE.Mesh(
+    new THREE.CylinderGeometry(14.3, 14.3, 3, 20),
+    new THREE.MeshStandardMaterial({ color: 0xfef3c7 })
+  );
+  foam.position.set(-40, 22.5, -165);
+  scene.add(foam);
+
+  // 4. BOMBARDINO WASTELAND & PLAINS (Central: x=-25, z=15)
+  // Craters, Bombardino Bomber Wings & Ohio Anomaly Obelisks
+  for (let i = 0; i < 8; i++) {
+    const angle = (i / 8) * Math.PI * 2;
+    const rx = -25 + Math.cos(angle) * 55;
+    const rz = 15 + Math.sin(angle) * 45;
+    addBoxStructure(rx, 0, rz, 8, 6 + (i % 4) * 4, 8, 0x57534e);
+  }
+  // Glowing Purple Ohio Rift Monolith in center
+  const ohioCrystal = new THREE.Mesh(
+    new THREE.OctahedronGeometry(12, 0),
+    new THREE.MeshStandardMaterial({ color: 0xa855f7, emissive: 0x7e22ce, emissiveIntensity: 0.7 })
+  );
+  ohioCrystal.position.set(-25, 16, 15);
+  scene.add(ohioCrystal);
+
+  // 5. MARANZA STEPPES & TRALALERO MOUNTAINS (South: x=35, z=165)
+  for (let i = 0; i < 7; i++) {
+    const mx = -45 + i * 32;
+    const mz = 175 + (i % 2) * 25;
+    const mh = 28 + (i % 3) * 16;
+    const peak = new THREE.Mesh(
+      new THREE.ConeGeometry(18, mh, 6),
+      new THREE.MeshStandardMaterial({ color: 0x78716c, roughness: 0.9 })
+    );
+    peak.position.set(mx, mh / 2, mz);
+    peak.castShadow = true;
+    scene.add(peak);
+  }
+
+  // 6. BRAINROT TAIGA & CHICKEN GUN BADLANDS (East: x=220, z=-40)
+  // Procedural Pine Forest & Wooden Forts
+  for (let i = 0; i < 24; i++) {
+    const px = 140 + ((i * 37) % 180);
+    const pz = -110 + ((i * 53) % 150);
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.6, 8, 8), new THREE.MeshStandardMaterial({ color: 0x713f12 }));
+    trunk.position.set(px, 4, pz);
+    scene.add(trunk);
+    const leaves = new THREE.Mesh(new THREE.ConeGeometry(6, 16, 8), new THREE.MeshStandardMaterial({ color: 0x15803d }));
+    leaves.position.set(px, 14, pz);
+    leaves.castShadow = true;
+    scene.add(leaves);
+  }
+  addBoxStructure(220, 0, -40, 28, 12, 28, 0x92400e);
+
+  // 7. VLADIVO-CHICKEN NAVAL BASE (Far East Coast: x=345, z=115)
+  // Pier, Shipping Containers & Battleship
+  addBoxStructure(345, 0, 115, 45, 4, 30, 0x64748b);
+  addBoxStructure(335, 4, 108, 14, 6, 6, 0xdc2626);
+  addBoxStructure(352, 4, 112, 14, 6, 6, 0x2563eb);
+  // Naval Destroyer Ship moored offshore
+  addBoxStructure(405, 0, 125, 22, 9, 64, 0x475569);
+  addBoxStructure(405, 9, 120, 12, 12, 20, 0x334155);
+}
+buildPaloGalloLandmarks();
+
+/* ============================================================================
+   7. PROCEDURAL CHARACTER, TITAN, SKIBIDI & VEHICLE MESH BUILDERS
+   ============================================================================ */
+function buildProceduralCharacterMesh(type) {
+  const group = new THREE.Group();
+
+  if (type === 'chicken' || type === 'player_chicken') {
+    // Rooster Soldier Body
+    const body = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.8, 1.1), new THREE.MeshStandardMaterial({ color: 0xffffff }));
+    body.position.y = 1.6;
+    body.castShadow = true;
+    group.add(body);
+    // Tactical Vest
+    const vest = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.1, 1.2), new THREE.MeshStandardMaterial({ color: 0x15803d }));
+    vest.position.y = 1.7;
+    group.add(vest);
+    // Head
+    const head = new THREE.Mesh(new THREE.BoxGeometry(1.0, 1.0, 1.0), new THREE.MeshStandardMaterial({ color: 0xffffff }));
+    head.position.y = 3.0;
+    group.add(head);
+    // Red Comb & Beak
+    const comb = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.5, 0.8), new THREE.MeshStandardMaterial({ color: 0xef4444 }));
+    comb.position.set(0, 3.65, 0);
+    group.add(comb);
+    const beak = new THREE.Mesh(new THREE.ConeGeometry(0.25, 0.6, 4), new THREE.MeshStandardMaterial({ color: 0xf59e0b }));
+    beak.rotation.x = Math.PI / 2;
+    beak.position.set(0, 2.95, 0.7);
+    group.add(beak);
+    // Legs
+    [-0.35, 0.35].forEach(lx => {
+      const leg = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.8, 0.25), new THREE.MeshStandardMaterial({ color: 0xf59e0b }));
+      leg.position.set(lx, 0.4, 0);
+      group.add(leg);
+    });
+  }
+  else if (type === 'skibidi_grunt' || type === 'skibidi_rocket' || type === 'gman_toilet') {
+    const s = type === 'gman_toilet' ? 2.4 : (type === 'skibidi_rocket' ? 1.4 : 1.0);
+    // Porcelain Bowl & Tank
+    const bowl = new THREE.Mesh(new THREE.CylinderGeometry(1.1 * s, 0.8 * s, 1.4 * s, 12), new THREE.MeshStandardMaterial({ color: 0xf8fafc }));
+    bowl.position.y = 0.7 * s;
+    bowl.castShadow = true;
+    group.add(bowl);
+    const tank = new THREE.Mesh(new THREE.BoxGeometry(1.8 * s, 1.8 * s, 0.6 * s), new THREE.MeshStandardMaterial({ color: 0xe2e8f0 }));
+    tank.position.set(0, 1.6 * s, -0.9 * s);
+    group.add(tank);
+    // Neck & Skibidi Head
+    const head = new THREE.Mesh(new THREE.CylinderGeometry(0.65 * s, 0.65 * s, 1.3 * s, 14), new THREE.MeshStandardMaterial({ map: skibidiFaceTex }));
+    head.position.set(0, 2.0 * s, 0.1 * s);
+    group.add(head);
+
+    if (type === 'skibidi_rocket' || type === 'gman_toilet') {
+      // Side Rocket Pods
+      [-1.3 * s, 1.3 * s].forEach(rx => {
+        const pod = new THREE.Mesh(new THREE.BoxGeometry(0.5 * s, 0.5 * s, 1.6 * s), new THREE.MeshStandardMaterial({ color: 0x334155 }));
+        pod.position.set(rx, 1.4 * s, 0.2 * s);
+        group.add(pod);
+      });
+    }
+    if (type === 'gman_toilet') {
+      // Laser Sunglasses & Core
+      const glasses = new THREE.Mesh(new THREE.BoxGeometry(1.5 * s, 0.35 * s, 0.3 * s), new THREE.MeshStandardMaterial({ color: 0x0f172a }));
+      glasses.position.set(0, 2.2 * s, 0.7 * s);
+      group.add(glasses);
+    }
+  }
+  else if (type === 'cameraman' || type === 'speakerman' || type === 'tvman') {
+    // Suit Body
+    const suit = new THREE.Mesh(new THREE.BoxGeometry(1.3, 2.2, 0.8), new THREE.MeshStandardMaterial({ color: 0x1e293b }));
+    suit.position.y = 1.9;
+    suit.castShadow = true;
+    group.add(suit);
+    // Legs
+    [-0.35, 0.35].forEach(lx => {
+      const leg = new THREE.Mesh(new THREE.BoxGeometry(0.45, 1.0, 0.5), new THREE.MeshStandardMaterial({ color: 0x0f172a }));
+      leg.position.set(lx, 0.5, 0);
+      group.add(leg);
+    });
+    // Head based on Alliance class
+    if (type === 'cameraman') {
+      const camHead = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.8, 1.2), new THREE.MeshStandardMaterial({ color: 0xe2e8f0 }));
+      camHead.position.set(0, 3.4, 0.1);
+      group.add(camHead);
+      const lens = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.4, 12), new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 0.6 }));
+      lens.rotation.x = Math.PI / 2;
+      lens.position.set(0, 3.4, 0.75);
+      group.add(lens);
+    } else if (type === 'speakerman') {
+      const spkHead = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.1, 0.9), new THREE.MeshStandardMaterial({ color: 0x1e293b }));
+      spkHead.position.set(0, 3.5, 0);
+      group.add(spkHead);
+      const cone = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 0.2, 14), new THREE.MeshStandardMaterial({ color: 0xef4444 }));
+      cone.rotation.x = Math.PI / 2;
+      cone.position.set(0, 3.5, 0.48);
+      group.add(cone);
+    } else {
+      const tvHead = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.1, 0.8), new THREE.MeshStandardMaterial({ map: tvScreenTex }));
+      tvHead.position.set(0, 3.5, 0);
+      group.add(tvHead);
+    }
+  }
+  else if (type === 'titan_cameraman' || type === 'titan_speakerman' || type === 'titan_cinemaman') {
+    // MASSIVE PROCEDURAL TITAN MECH (16 units tall!)
+    const isCam = type === 'titan_cameraman';
+    const isSpk = type === 'titan_speakerman';
+    const coreColor = isCam ? 0x38bdf8 : (isSpk ? 0xef4444 : 0xa855f7);
+    const coatColor = isSpk ? 0x7f1d1d : 0x0f172a;
+
+    // Legs
+    [-1.6, 1.6].forEach(lx => {
+      const leg = new THREE.Mesh(new THREE.BoxGeometry(1.8, 5.5, 2.0), new THREE.MeshStandardMaterial({ color: 0x1e293b }));
+      leg.position.set(lx, 2.75, 0);
+      leg.castShadow = true;
+      group.add(leg);
+    });
+    // Armored Torso
+    const torso = new THREE.Mesh(new THREE.BoxGeometry(5.6, 6.2, 3.2), new THREE.MeshStandardMaterial({ color: coatColor }));
+    torso.position.y = 8.4;
+    torso.castShadow = true;
+    group.add(torso);
+
+    // Glowing Reactor Core
+    const core = new THREE.Mesh(
+      new THREE.CylinderGeometry(1.2, 1.2, 0.8, 16),
+      new THREE.MeshStandardMaterial({ color: coreColor, emissive: coreColor, emissiveIntensity: 0.9 })
+    );
+    core.rotation.x = Math.PI / 2;
+    core.position.set(0, 8.8, 1.65);
+    group.add(core);
+
+    // Arms & Shoulder Cannons / Speakers
+    [-3.8, 3.8].forEach(ax => {
+      const arm = new THREE.Mesh(new THREE.BoxGeometry(1.5, 5.5, 1.6), new THREE.MeshStandardMaterial({ color: coatColor }));
+      arm.position.set(ax, 8.0, 0.4);
+      group.add(arm);
+
+      const shoulderPod = new THREE.Mesh(
+        new THREE.BoxGeometry(2.0, 2.2, 2.2),
+        new THREE.MeshStandardMaterial({ color: isCam ? 0x334155 : coreColor })
+      );
+      shoulderPod.position.set(ax * 0.9, 12.2, 0.3);
+      group.add(shoulderPod);
+    });
+
+    // Titan Head
+    if (isCam) {
+      const head = new THREE.Mesh(new THREE.BoxGeometry(2.6, 2.2, 3.2), new THREE.MeshStandardMaterial({ color: 0xe2e8f0 }));
+      head.position.set(0, 12.8, 0.3);
+      group.add(head);
+      const lens = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.85, 0.8, 16), new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 0.9 }));
+      lens.rotation.x = Math.PI / 2;
+      lens.position.set(0, 12.8, 2.0);
+      group.add(lens);
+    } else if (isSpk) {
+      const head = new THREE.Mesh(new THREE.BoxGeometry(3.0, 2.8, 2.2), new THREE.MeshStandardMaterial({ color: 0x991b1b }));
+      head.position.set(0, 13.0, 0);
+      group.add(head);
+      const spk = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.1, 0.5, 16), new THREE.MeshStandardMaterial({ color: 0xf87171, emissive: 0xdc2626, emissiveIntensity: 0.6 }));
+      spk.rotation.x = Math.PI / 2;
+      spk.position.set(0, 13.0, 1.15);
+      group.add(spk);
+    } else {
+      // Titan Cinemaman Giant TV Head
+      const tv = new THREE.Mesh(new THREE.BoxGeometry(4.6, 3.2, 2.0), new THREE.MeshStandardMaterial({ map: tvScreenTex }));
+      tv.position.set(0, 13.2, 0.2);
+      group.add(tv);
+    }
+  }
+  return group;
+}
+
+// Player 3rd Person Avatar + First Person Viewmodel Gun
+const playerAvatarMesh = buildProceduralCharacterMesh('chicken');
+scene.add(playerAvatarMesh);
+
+const viewModelGroup = new THREE.Group();
+const gunBarrel = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.22, 0.9), new THREE.MeshStandardMaterial({ color: 0xf59e0b }));
+gunBarrel.position.set(0.32, -0.28, -0.55);
+viewModelGroup.add(gunBarrel);
+camera.add(viewModelGroup);
+scene.add(camera);
+
+/* ============================================================================
+   8. GMOD SPAWN MENU CATALOG & ENTITY SPAWNER
+   ============================================================================ */
+let currentSpawnTab = 'skibidi';
+
+const SPAWN_ITEMS = {
+  skibidi: [
+    { id: 'skibidi_grunt', icon: '🚽', en: 'Skibidi Toilet Grunt', es: 'Skibidi Toilet Soldado', hp: 80, faction: 'skibidi', radius: 1.4, height: 3.2 },
+    { id: 'skibidi_rocket', icon: '🚀', en: 'Rocket Strider Toilet', es: 'Skibidi Lanzacohetes', hp: 180, faction: 'skibidi', radius: 1.8, height: 4.0 },
+    { id: 'gman_toilet', icon: '🕶️', en: 'G-Man Toilet Boss', es: 'Jefe G-Man Toilet', hp: 650, faction: 'skibidi', radius: 3.0, height: 6.5 }
+  ],
+  alliance: [
+    { id: 'cameraman', icon: '📹', en: 'Cameraman Agent', es: 'Agente Cameraman', hp: 90, faction: 'alliance', radius: 1.1, height: 3.8 },
+    { id: 'speakerman', icon: '🔊', en: 'Speakerman Agent', es: 'Agente Speakerman', hp: 100, faction: 'alliance', radius: 1.1, height: 3.8 },
+    { id: 'tvman', icon: '📺', en: 'TV Man Agent', es: 'Agente TV Man', hp: 120, faction: 'alliance', radius: 1.2, height: 3.8 },
+    { id: 'titan_cameraman', icon: '🤖', en: 'TITAN CAMERAMAN', es: 'TITÁN CAMERAMAN', hp: 1800, faction: 'alliance', radius: 3.5, height: 14.5 },
+    { id: 'titan_speakerman', icon: '🔥', en: 'TITAN SPEAKERMAN', es: 'TITÁN SPEAKERMAN', hp: 1650, faction: 'alliance', radius: 3.5, height: 14.5 },
+    { id: 'titan_cinemaman', icon: '🟣', en: 'TITAN CINEMAMAN', es: 'TITÁN CINEMAMAN', hp: 2100, faction: 'alliance', radius: 3.8, height: 15.0 }
+  ],
+  props: [
+    { id: 'buggy', icon: '🏎️', en: 'Chicken Gun Buggy (Drivable)', es: 'Buggy Chicken Gun (Conducible)', hp: 400, faction: 'neutral', isVehicle: true, radius: 2.2, height: 2.2 },
+    { id: 'barrel', icon: '🛢️', en: 'Explosive Red Barrel', es: 'Barril Explosivo Rojo', hp: 30, faction: 'neutral', explosive: true, radius: 1.0, height: 2.0 },
+    { id: 'wall', icon: '🧱', en: 'Tactical Concrete Wall', es: 'Muro Táctico de Concreto', hp: 350, faction: 'neutral', radius: 2.5, height: 3.2 },
+    { id: 'giant_toilet', icon: '🚽', en: 'Giant Porcelain Prop', es: 'Inodoro Gigante Prop', hp: 300, faction: 'neutral', radius: 2.2, height: 3.5 },
+    { id: 'ohio_cube', icon: '🟪', en: 'Ohio Anomaly Cube', es: 'Cubo Anomalía de Ohio', hp: 250, faction: 'neutral', radius: 1.6, height: 3.2 }
+  ]
+};
+
+function switchSpawnTab(tab) {
+  currentSpawnTab = tab;
+  sfx.uiClick();
+  ['skibidi', 'alliance', 'props', 'tools'].forEach(id => {
+    const btn = document.getElementById(`tab-${id}`);
+    btn.className = id === tab
+      ? 'spawn-tab px-3.5 py-2 rounded-xl bg-emerald-500 text-slate-950 font-bold text-xs sm:text-sm comic-btn'
+      : 'spawn-tab px-3.5 py-2 rounded-xl bg-slate-800 text-slate-200 font-bold text-xs sm:text-sm comic-btn';
+  });
+  renderSpawnGrid();
+}
+
+function renderSpawnGrid() {
+  const grid = document.getElementById('spawnGrid');
+  if (!grid) return;
+  grid.innerHTML = '';
+
+  if (currentSpawnTab === 'tools') {
+    const tools = [
+      { icon: '⚔️', labelEn: `AI War Mode: ${aiWarActive ? 'ON' : 'OFF'}`, labelEs: `Guerra IA: ${aiWarActive ? 'ACTIVA' : 'PAUSA'}`, fn: () => { aiWarActive = !aiWarActive; renderSpawnGrid(); } },
+      { icon: '↩️', labelEn: 'Undo Last Spawned', labelEs: 'Deshacer Último', fn: () => undoLastEntity() },
+      { icon: '🧹', labelEn: 'Clear All Entities', labelEs: 'Limpiar Todo el Mapa', fn: () => clearAllEntities(true) },
+      { icon: '💥', labelEn: 'Spawn Epic Battle Squad', labelEs: 'Invocar Batalla Épica', fn: () => spawnEpicBattleDemo() }
+    ];
+    tools.forEach(tool => {
+      const card = document.createElement('button');
+      card.className = 'p-4 rounded-2xl bg-slate-800 hover:bg-slate-700 border-2 border-slate-600 flex flex-col items-center justify-center gap-2 text-center comic-btn';
+      card.innerHTML = `<span class="text-3xl">${tool.icon}</span><span class="text-xs font-bold text-amber-300">${currentLang === 'es' ? tool.labelEs : tool.labelEn}</span>`;
+      card.onclick = tool.fn;
+      grid.appendChild(card);
+    });
+    return;
+  }
+
+  const list = SPAWN_ITEMS[currentSpawnTab] || [];
+  list.forEach(item => {
+    const card = document.createElement('button');
+    card.className = 'p-3.5 rounded-2xl bg-slate-800 hover:bg-slate-700 border-2 border-slate-600 flex flex-col items-center justify-center gap-1.5 text-center comic-btn';
+    const title = currentLang === 'es' ? item.es : item.en;
+    card.innerHTML = `
+      <span class="text-3xl">${item.icon}</span>
+      <span class="text-xs font-bold text-white leading-tight">${title}</span>
+      <span class="text-[10px] mono text-slate-400">HP ${item.hp}</span>
+    `;
+    card.onclick = () => {
+      const forward = new THREE.Vector3(-Math.sin(playerState.yaw), 0, -Math.cos(playerState.yaw));
+      const dist = item.id.startsWith('titan') ? 18 : 9;
+      const pos = playerState.pos.clone().addScaledVector(forward, dist);
+      pos.y = 0;
+      const uid = 'ent_' + Math.random().toString(36).slice(2, 9);
+      spawnEntity(item.id, pos, playerState.yaw + Math.PI, uid, true);
+      showToast(t('spawned_msg') + title);
+      if (item.id.startsWith('titan')) sfx.titanBass();
+      else sfx.uiClick();
+    };
+    grid.appendChild(card);
+  });
+}
+
+function buildPropMesh(type) {
+  const group = new THREE.Group();
+  if (type === 'buggy') {
+    // Drivable Chicken Gun Buggy
+    const chassis = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.9, 4.2), new THREE.MeshStandardMaterial({ color: 0xf59e0b }));
+    chassis.position.y = 1.0;
+    chassis.castShadow = true;
+    group.add(chassis);
+    const cabin = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.0, 2.0), new THREE.MeshStandardMaterial({ color: 0xdc2626 }));
+    cabin.position.set(0, 1.9, -0.3);
+    group.add(cabin);
+    // 4 Wheels
+    [[-1.4, 1.4], [1.4, 1.4], [-1.4, -1.4], [1.4, -1.4]].forEach(([wx, wz]) => {
+      const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 0.65, 0.5, 14), new THREE.MeshStandardMaterial({ color: 0x0f172a }));
+      wheel.rotation.z = Math.PI / 2;
+      wheel.position.set(wx, 0.65, wz);
+      group.add(wheel);
+    });
+  } else if (type === 'barrel') {
+    const cyl = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.75, 2.0, 14), new THREE.MeshStandardMaterial({ color: 0xef4444 }));
+    cyl.position.y = 1.0;
+    cyl.castShadow = true;
+    group.add(cyl);
+  } else if (type === 'wall') {
+    const wall = new THREE.Mesh(new THREE.BoxGeometry(5.0, 3.2, 1.0), new THREE.MeshStandardMaterial({ color: 0x94a3b8 }));
+    wall.position.y = 1.6;
+    wall.castShadow = true;
+    group.add(wall);
+  } else if (type === 'giant_toilet') {
+    const bowl = new THREE.Mesh(new THREE.CylinderGeometry(1.8, 1.3, 2.2, 14), new THREE.MeshStandardMaterial({ color: 0xf8fafc }));
+    bowl.position.y = 1.1;
+    group.add(bowl);
+    const tank = new THREE.Mesh(new THREE.BoxGeometry(2.8, 2.6, 0.9), new THREE.MeshStandardMaterial({ color: 0xe2e8f0 }));
+    tank.position.set(0, 2.2, -1.4);
+    group.add(tank);
+  } else if (type === 'ohio_cube') {
+    const cube = new THREE.Mesh(
+      new THREE.BoxGeometry(2.6, 2.6, 2.6),
+      new THREE.MeshStandardMaterial({ color: 0xa855f7, emissive: 0x7e22ce, emissiveIntensity: 0.65 })
+    );
+    cube.position.y = 1.5;
+    group.add(cube);
+  }
+  return group;
+}
+
+function findSpawnMeta(type) {
+  for (const cat of Object.values(SPAWN_ITEMS)) {
+    const found = cat.find(i => i.id === type);
+    if (found) return found;
+  }
+  return { id: type, en: type, es: type, hp: 100, faction: 'neutral', radius: 1.5, height: 2.5 };
+}
+
+function spawnEntity(type, pos, rotY, uid, broadcast = false) {
+  const meta = findSpawnMeta(type);
+  const isProp = ['buggy', 'barrel', 'wall', 'giant_toilet', 'ohio_cube'].includes(type);
+  const mesh = isProp ? buildPropMesh(type) : buildProceduralCharacterMesh(type);
+  mesh.position.copy(pos);
+  mesh.rotation.y = rotY;
+  scene.add(mesh);
+
+  const ent = {
+    uid,
+    type,
+    nameEn: meta.en,
+    nameEs: meta.es,
+    faction: meta.faction,
+    mesh,
+    hp: meta.hp,
+    maxHp: meta.hp,
+    vel: new THREE.Vector3(),
+    isVehicle: !!meta.isVehicle,
+    explosive: !!meta.explosive,
+    radius: meta.radius || 1.5,
+    height: meta.height || 3.0,
+    attackCooldown: 0
+  };
+  spawnedEntities.push(ent);
+
+  if (broadcast) {
+    broadcastNet({ t: 'spawn', type, x: pos.x, y: pos.y, z: pos.z, ry: rotY, uid });
+  }
+  return ent;
+}
+
+function undoLastEntity() {
+  const last = spawnedEntities.pop();
+  if (last) {
+    if (playerState.drivingVehicle === last) playerState.drivingVehicle = null;
+    if (grabbedEntity === last) grabbedEntity = null;
+    scene.remove(last.mesh);
+    sfx.uiClick();
+  }
+}
+
+function clearAllEntities(broadcast = false) {
+  while (spawnedEntities.length > 0) {
+    const e = spawnedEntities.pop();
+    scene.remove(e.mesh);
+  }
+  playerState.drivingVehicle = null;
+  grabbedEntity = null;
+  showToast(t('cleared_msg'));
+  if (broadcast) broadcastNet({ t: 'clear' });
+}
+
+function spawnEpicBattleDemo() {
+  const center = playerState.pos.clone();
+  spawnEntity('titan_cameraman', center.clone().add(new THREE.Vector3(-22, 0, -25)), 0, 'demo_tc_' + Date.now(), true);
+  spawnEntity('titan_speakerman', center.clone().add(new THREE.Vector3(-34, 0, -20)), 0, 'demo_ts_' + Date.now(), true);
+  spawnEntity('gman_toilet', center.clone().add(new THREE.Vector3(24, 0, -25)), Math.PI, 'demo_gm_' + Date.now(), true);
+  for (let i = 0; i < 4; i++) {
+    spawnEntity('skibidi_grunt', center.clone().add(new THREE.Vector3(16 + i * 4, 0, -14)), Math.PI, 'demo_sg_' + i + Date.now(), true);
+    spawnEntity('cameraman', center.clone().add(new THREE.Vector3(-16 - i * 4, 0, -14)), 0, 'demo_cm_' + i + Date.now(), true);
+  }
+  sfx.titanBass();
+  toggleSpawnMenu(false);
+}
+
+/* ============================================================================
+   9. WEAPONS, PROJECTILES, EXPLOSIONS & PHYSICS GUN
+   ============================================================================ */
+const WEAPON_COLORS = [0xf59e0b, 0xef4444, 0x38bdf8, 0xa855f7, 0x22c55e];
+
+function selectWeapon(idx) {
+  currentWeapon = idx;
+  if (grabbedEntity && idx !== 2) grabbedEntity = null;
+  gunBarrel.material.color.setHex(WEAPON_COLORS[idx]);
+  sfx.uiClick();
+  for (let i = 0; i < 5; i++) {
+    const el = document.getElementById(`wep-${i}`);
+    el.className = i === idx
+      ? 'wep-slot px-2.5 py-1.5 rounded-xl bg-amber-500 text-slate-950 font-bold text-xs flex flex-col items-center min-w-[54px] sm:min-w-[74px]'
+      : 'wep-slot px-2.5 py-1.5 rounded-xl bg-slate-800 text-slate-200 font-bold text-xs flex flex-col items-center min-w-[54px] sm:min-w-[74px]';
+  }
+}
+
+function getCameraAimRay() {
+  const dir = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion).normalize();
+  const origin = camera.position.clone();
+  return { origin, dir };
+}
+
+function spawnParticleBurst(pos, color, count = 12, speed = 12) {
+  const geo = new THREE.BoxGeometry(0.45, 0.45, 0.45);
+  const mat = new THREE.MeshBasicMaterial({ color });
+  for (let i = 0; i < count; i++) {
+    const m = new THREE.Mesh(geo, mat);
+    m.position.copy(pos);
+    scene.add(m);
+    const vel = new THREE.Vector3(
+      (Math.random() - 0.5) * speed,
+      Math.random() * speed * 0.8 + 2,
+      (Math.random() - 0.5) * speed
+    );
+    particles.push({ mesh: m, vel, life: 0.55, maxLife: 0.55 });
+  }
+}
+
+function createExplosion(pos, radius = 14, maxDmg = 140) {
+  sfx.explosion();
+  spawnParticleBurst(pos, 0xf97316, 22, 24);
+  spawnParticleBurst(pos, 0xfacc15, 14, 16);
+
+  // Splash damage & physics knockback to entities
+  for (let i = spawnedEntities.length - 1; i >= 0; i--) {
+    const ent = spawnedEntities[i];
+    const dist = ent.mesh.position.distanceTo(pos);
+    if (dist <= radius) {
+      const factor = 1 - dist / radius;
+      damageEntity(ent, Math.round(maxDmg * factor));
+      const push = ent.mesh.position.clone().sub(pos).normalize();
+      push.y = 0.65;
+      ent.vel.addScaledVector(push, 24 * factor);
+    }
+  }
+}
+
+function damageEntity(ent, amount) {
+  ent.hp -= amount;
+  if (ent.hp <= 0) {
+    const name = currentLang === 'es' ? ent.nameEs : ent.nameEn;
+    addKillfeed(`💥 ${name} defeated!`, ent.faction === 'skibidi' ? 'text-emerald-400' : 'text-sky-400');
+    if (ent.explosive) {
+      const p = ent.mesh.position.clone();
+      scene.remove(ent.mesh);
+      const idx = spawnedEntities.indexOf(ent);
+      if (idx !== -1) spawnedEntities.splice(idx, 1);
+      createExplosion(p, 16, 160);
+      return;
+    }
+    spawnParticleBurst(ent.mesh.position.clone().add(new THREE.Vector3(0, 1.5, 0)), 0xef4444, 14, 14);
+    if (playerState.drivingVehicle === ent) playerState.drivingVehicle = null;
+    if (grabbedEntity === ent) grabbedEntity = null;
+    scene.remove(ent.mesh);
+    const idx = spawnedEntities.indexOf(ent);
+    if (idx !== -1) spawnedEntities.splice(idx, 1);
+  }
+}
+
+let fireCooldown = 0;
+
+function fireActiveWeapon(isPrimaryClick = true) {
+  if (!gameStarted) return;
+  const { origin, dir } = getCameraAimRay();
+
+  // Weapon 2: GMod Gravity / Physics Gun
+  if (currentWeapon === 2) {
+    if (grabbedEntity) {
+      if (isPrimaryClick) {
+        // Punt / Launch object at high speed!
+        grabbedEntity.vel.copy(dir).multiplyScalar(48);
+        grabbedEntity.vel.y += 8;
+        sfx.physGunPunt();
+        spawnParticleBurst(grabbedEntity.mesh.position, 0x38bdf8, 10, 10);
+        grabbedEntity = null;
+      } else {
+        // Drop gently
+        grabbedEntity = null;
+        sfx.uiClick();
+      }
+      return;
+    }
+    // Ray-sphere check to grab nearest entity
+    let bestEnt = null;
+    let bestDist = 45;
+    for (const ent of spawnedEntities) {
+      const toEnt = ent.mesh.position.clone().add(new THREE.Vector3(0, ent.height * 0.4, 0)).sub(origin);
+      const proj = toEnt.dot(dir);
+      if (proj > 1 && proj < bestDist) {
+        const perpSq = toEnt.lengthSq() - proj * proj;
+        const grabRad = Math.max(2.5, ent.radius * 1.4);
+        if (perpSq <= grabRad * grabRad) {
+          bestDist = proj;
+          bestEnt = ent;
+        }
+      }
+    }
+    if (bestEnt) {
+      grabbedEntity = bestEnt;
+      grabDistance = Math.max(6, Math.min(26, bestDist));
+      sfx.physGunGrab();
+    }
+    return;
+  }
+
+  if (fireCooldown > 0) return;
+
+  const muzzlePos = origin.clone().addScaledVector(dir, 1.4);
+
+  if (currentWeapon === 0) {
+    // Chicken Blaster (Rapid pellet)
+    fireCooldown = 0.13;
+    sfx.shootBlaster();
+    spawnProjectile(muzzlePos, dir.clone().multiplyScalar(95), 'pellet', 24, 0xfbbf24, true);
+  } else if (currentWeapon === 1) {
+    // Ohio RPG
+    fireCooldown = 0.75;
+    sfx.shootRPG();
+    spawnProjectile(muzzlePos, dir.clone().multiplyScalar(58), 'rocket', 140, 0xef4444, true);
+  } else if (currentWeapon === 3) {
+    // Skibidi Energy Beam
+    fireCooldown = 0.08;
+    sfx.shootLaser();
+    spawnProjectile(muzzlePos, dir.clone().multiplyScalar(135), 'laser', 18, 0xa855f7, true);
+  } else if (currentWeapon === 4) {
+    // Mecha-Egg Grenade Launcher
+    fireCooldown = 0.55;
+    sfx.chickenCluck();
+    const vel = dir.clone().multiplyScalar(36);
+    vel.y += 9;
+    spawnProjectile(muzzlePos, vel, 'egg', 110, 0xf8fafc, true);
+  }
+}
+
+function spawnProjectile(pos, vel, type, damage, color, broadcast = false) {
+  const geo = type === 'egg'
+    ? new THREE.SphereGeometry(0.45, 10, 10)
+    : (type === 'rocket' ? new THREE.CylinderGeometry(0.22, 0.28, 1.1, 8) : new THREE.SphereGeometry(0.25, 8, 8));
+  const mat = new THREE.MeshBasicMaterial({ color });
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.position.copy(pos);
+  if (type === 'egg') mesh.scale.set(0.85, 1.2, 0.85);
+  scene.add(mesh);
+
+  projectiles.push({
+    mesh,
+    vel,
+    type,
+    damage,
+    life: type === 'egg' ? 2.4 : 2.2
+  });
+
+  if (broadcast) {
+    broadcastNet({
+      t: 'shoot',
+      x: pos.x, y: pos.y, z: pos.z,
+      vx: vel.x, vy: vel.y, vz: vel.z,
+      ptype: type, dmg: damage, col: color
+    });
+  }
+}
+
+/* ============================================================================
+   10. PEERJS SERVERLESS MULTIPLAYER (GITHUB PAGES READY)
+   ============================================================================ */
+let peer = null;
+const connections = {}; // peerId -> DataConnection
+
+function initPeerJS() {
+  try {
+    const shortId = 'pg-' + Math.random().toString(36).substring(2, 7).toUpperCase();
+    peer = new Peer(shortId);
+
+    peer.on('open', (id) => {
+      document.getElementById('myPeerIdDisplay').value = id;
+      document.getElementById('pausePeerId').value = id;
+      const badge = document.getElementById('peerStatusBadge');
+      badge.textContent = 'ONLINE P2P';
+      badge.className = 'text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500 mono';
+    });
+
+    peer.on('connection', (conn) => {
+      setupPeerConnection(conn);
+    });
+
+    peer.on('error', (err) => {
+      const badge = document.getElementById('peerStatusBadge');
+      badge.textContent = 'OFFLINE / SOLO';
+      badge.className = 'text-[11px] px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 mono';
+    });
+  } catch (e) {
+    console.warn('PeerJS init fallback to offline mode', e);
+  }
+}
+
+function setupPeerConnection(conn) {
+  conn.on('open', () => {
+    connections[conn.peer] = conn;
+    updatePeerCountHUD();
+    showToast(`🌐 Connected to ${conn.peer}!`, 'bg-sky-400 text-slate-950');
+    // Send initial hello
+    conn.send({
+      t: 'hello',
+      name: playerState.name,
+      avatar: selectedAvatar
+    });
+  });
+
+  conn.on('data', (data) => {
+    handleNetworkPacket(conn.peer, data);
+  });
+
+  conn.on('close', () => {
+    delete connections[conn.peer];
+    if (remotePlayers[conn.peer]) {
+      scene.remove(remotePlayers[conn.peer].mesh);
+      delete remotePlayers[conn.peer];
+    }
+    updatePeerCountHUD();
+  });
+}
+
+function connectToPeer() {
+  const targetId = document.getElementById('joinPeerIdInput').value.trim();
+  if (!targetId || !peer) return;
+  const conn = peer.connect(targetId);
+  setupPeerConnection(conn);
+}
+
+function copyMyPeerId() {
+  const inp = document.getElementById('myPeerIdDisplay');
+  inp.select();
+  document.execCommand('copy');
+  showToast(t('copied_msg'));
+}
+
+function broadcastNet(payload) {
+  for (const id in connections) {
+    if (connections[id] && connections[id].open) {
+      connections[id].send(payload);
+    }
+  }
+}
+
+function updatePeerCountHUD() {
+  const count = Object.keys(connections).length + 1;
+  document.getElementById('hudPeerCount').textContent = `${count}P`;
+}
+
+function handleNetworkPacket(senderId, data) {
+  if (!data || !data.t) return;
+  if (data.t === 'hello' || data.t === 'state') {
+    if (!remotePlayers[senderId]) {
+      const mesh = buildProceduralCharacterMesh(data.avatar || 'chicken');
+      scene.add(mesh);
+      remotePlayers[senderId] = {
+        mesh,
+        name: data.name || senderId,
+        targetPos: new THREE.Vector3(data.x || -250, data.y || 0, data.z || 15),
+        targetYaw: data.yaw || 0
+      };
+    }
+    const rp = remotePlayers[senderId];
+    if (data.x !== undefined) {
+      rp.targetPos.set(data.x, data.y, data.z);
+      rp.targetYaw = data.yaw;
+    }
+  } else if (data.t === 'spawn') {
+    if (!spawnedEntities.some(e => e.uid === data.uid)) {
+      spawnEntity(data.type, new THREE.Vector3(data.x, data.y, data.z), data.ry, data.uid, false);
+    }
+  } else if (data.t === 'shoot') {
+    spawnProjectile(
+      new THREE.Vector3(data.x, data.y, data.z),
+      new THREE.Vector3(data.vx, data.vy, data.vz),
+      data.ptype, data.dmg, data.col, false
+    );
+  } else if (data.t === 'clear') {
+    clearAllEntities(false);
+  }
+}
+
+initPeerJS();
+
+/* ============================================================================
+   11. INTERACTION, VEHICLES, MAP FAST-TRAVEL & MODALS
+   ============================================================================ */
+function interactAction() {
+  if (playerState.drivingVehicle) {
+    playerState.pos.copy(playerState.drivingVehicle.mesh.position).add(new THREE.Vector3(3, 1, 0));
+    playerState.drivingVehicle = null;
+    sfx.uiClick();
+    return;
+  }
+  // Find nearby buggy
+  for (const ent of spawnedEntities) {
+    if (ent.isVehicle && ent.mesh.position.distanceTo(playerState.pos) < 6.5) {
+      playerState.drivingVehicle = ent;
+      sfx.chickenCluck();
+      break;
+    }
+  }
+}
+
+function toggleSpawnMenu(force) {
+  const modal = document.getElementById('spawnMenuModal');
+  const shouldOpen = force !== undefined ? force : modal.classList.contains('hidden');
+  if (shouldOpen) {
+    document.getElementById('mapLoreModal').classList.add('hidden');
+    document.getElementById('pauseModal').classList.add('hidden');
+    modal.classList.remove('hidden');
+    modal.classList.add('flex');
+    renderSpawnGrid();
+    if (document.pointerLockElement) document.exitPointerLock();
+  } else {
+    modal.classList.add('hidden');
+    modal.classList.remove('flex');
+    if (gameStarted && deviceMode === 'pc') canvas.requestPointerLock?.();
+  }
+}
+
+function toggleMapModal(force) {
+  const modal = document.getElementById('mapLoreModal');
+  const shouldOpen = force !== undefined ? force : modal.classList.contains('hidden');
+  if (shouldOpen) {
+    document.getElementById('spawnMenuModal').classList.add('hidden');
+    document.getElementById('pauseModal').classList.add('hidden');
+    modal.classList.remove('hidden');
+    modal.classList.add('flex');
+    renderFastTravelButtons();
+    if (document.pointerLockElement) document.exitPointerLock();
+  } else {
+    modal.classList.add('hidden');
+    modal.classList.remove('flex');
+    if (gameStarted && deviceMode === 'pc') canvas.requestPointerLock?.();
+  }
+}
+
+function togglePauseMenu(force) {
+  const modal = document.getElementById('pauseModal');
+  const shouldOpen = force !== undefined ? force : modal.classList.contains('hidden');
+  if (shouldOpen) {
+    document.getElementById('spawnMenuModal').classList.add('hidden');
+    document.getElementById('mapLoreModal').classList.add('hidden');
+    modal.classList.remove('hidden');
+    modal.classList.add('flex');
+    if (document.pointerLockElement) document.exitPointerLock();
+  } else {
+    modal.classList.add('hidden');
+    modal.classList.remove('flex');
+    if (gameStarted && deviceMode === 'pc') canvas.requestPointerLock?.();
+  }
+}
+
+function toggleCameraView() {
+  isThirdPerson = !isThirdPerson;
+  sfx.uiClick();
+}
+
+function toggleAudioMute() {
+  sfx.toggleMute();
+}
+
+function renderFastTravelButtons() {
+  const wrap = document.getElementById('fastTravelButtons');
+  if (!wrap) return;
+  wrap.innerHTML = '';
+  REGIONS.forEach(reg => {
+    const btn = document.createElement('button');
+    btn.className = 'px-2 py-1.5 rounded-xl bg-slate-800 hover:bg-amber-500 hover:text-slate-950 text-white font-bold text-[11px] border border-slate-600 transition';
+    btn.textContent = '📍 ' + (currentLang === 'es' ? reg.nameEs : reg.nameEn);
+    btn.onclick = () => fastTravelTo(reg.id);
+    wrap.appendChild(btn);
+  });
+}
+
+function fastTravelTo(regionId) {
+  const reg = REGIONS.find(r => r.id === regionId);
+  if (!reg) return;
+  playerState.drivingVehicle = null;
+  playerState.pos.set(reg.x, 4, reg.z + 18);
+  playerState.vel.set(0, 0, 0);
+  toggleMapModal(false);
+  sfx.chickenCluck();
+  showToast('📍 ' + (currentLang === 'es' ? reg.nameEs : reg.nameEn));
+}
+
+function respawnPlayer() {
+  playerState.hp = playerState.maxHp;
+  fastTravelTo('skibidigrad');
+  togglePauseMenu(false);
+}
+
+/* ============================================================================
+   12. INPUT HANDLING (PC KEYBOARD + MOUSE & IPAD/MOBILE VIRTUAL JOYSTICKS)
+   ============================================================================ */
+window.addEventListener('keydown', (e) => {
+  keys[e.code] = true;
+  if (!gameStarted) return;
+
+  if (e.code === 'KeyQ') { e.preventDefault(); toggleSpawnMenu(); }
+  else if (e.code === 'KeyM') { e.preventDefault(); toggleMapModal(); }
+  else if (e.code === 'KeyV') { toggleCameraView(); }
+  else if (e.code === 'KeyE') { interactAction(); }
+  else if (e.code === 'Digit1') selectWeapon(0);
+  else if (e.code === 'Digit2') selectWeapon(1);
+  else if (e.code === 'Digit3') selectWeapon(2);
+  else if (e.code === 'Digit4') selectWeapon(3);
+  else if (e.code === 'Digit5') selectWeapon(4);
+});
+
+window.addEventListener('keyup', (e) => {
+  keys[e.code] = false;
+});
+
+canvas.addEventListener('mousedown', (e) => {
+  if (!gameStarted) return;
+  const anyModalOpen = !document.getElementById('spawnMenuModal').classList.contains('hidden') ||
+                       !document.getElementById('mapLoreModal').classList.contains('hidden') ||
+                       !document.getElementById('pauseModal').classList.contains('hidden');
+  if (anyModalOpen) return;
+
+  if (deviceMode === 'pc' && document.pointerLockElement !== canvas) {
+    canvas.requestPointerLock?.();
+  }
+  if (e.button === 0) {
+    keys['MouseLeft'] = true;
+    fireActiveWeapon(true);
+  } else if (e.button === 2) {
+    fireActiveWeapon(false);
+  }
+});
+
+window.addEventListener('mouseup', (e) => {
+  if (e.button === 0) keys['MouseLeft'] = false;
+});
+
+window.addEventListener('contextmenu', e => e.preventDefault());
+
+window.addEventListener('mousemove', (e) => {
+  if (!gameStarted || deviceMode !== 'pc') return;
+  if (document.pointerLockElement === canvas) {
+    playerState.yaw -= e.movementX * 0.0022;
+    playerState.pitch = Math.max(-1.35, Math.min(1.35, playerState.pitch - e.movementY * 0.0022));
+  }
+});
+
+window.addEventListener('wheel', (e) => {
+  if (grabbedEntity) {
+    grabDistance = Math.max(4, Math.min(35, grabDistance - Math.sign(e.deltaY) * 2));
+  }
+});
+
+// Setup Touch Virtual Joysticks for iPad / Phone
+function bindVirtualJoystick(baseId, stickId, targetObj) {
+  const base = document.getElementById(baseId);
+  const stick = document.getElementById(stickId);
+  let activeTouchId = null;
+
+  const updateStick = (clientX, clientY) => {
+    const rect = base.getBoundingClientRect();
+    const cx = rect.left + rect.width / 2;
+    const cy = rect.top + rect.height / 2;
+    const maxR = rect.width * 0.36;
+    let dx = clientX - cx;
+    let dy = clientY - cy;
+    const dist = Math.hypot(dx, dy);
+    if (dist > maxR) {
+      dx = (dx / dist) * maxR;
+      dy = (dy / dist) * maxR;
+    }
+    stick.style.transform = `translate(${dx}px, ${dy}px)`;
+    targetObj.x = dx / maxR;
+    targetObj.y = dy / maxR;
+  };
+
+  base.addEventListener('touchstart', (e) => {
+    e.preventDefault();
+    const touch = e.changedTouches[0];
+    activeTouchId = touch.identifier;
+    updateStick(touch.clientX, touch.clientY);
+  }, { passive: false });
+
+  base.addEventListener('touchmove', (e) => {
+    e.preventDefault();
+    for (const touch of e.changedTouches) {
+      if (touch.identifier === activeTouchId) {
+        updateStick(touch.clientX, touch.clientY);
+      }
+    }
+  }, { passive: false });
+
+  const resetStick = (e) => {
+    for (const touch of e.changedTouches) {
+      if (touch.identifier === activeTouchId) {
+        activeTouchId = null;
+        stick.style.transform = 'translate(0px, 0px)';
+        targetObj.x = 0;
+        targetObj.y = 0;
+      }
+    }
+  };
+  base.addEventListener('touchend', resetStick);
+  base.addEventListener('touchcancel', resetStick);
+}
+
+bindVirtualJoystick('moveJoyBase', 'moveJoyStick', joyMove);
+bindVirtualJoystick('lookJoyBase', 'lookJoyStick', joyLook);
+
+document.getElementById('mobFireBtn').addEventListener('touchstart', (e) => {
+  e.preventDefault();
+  mobileFiring = true;
+  fireActiveWeapon(true);
+});
+document.getElementById('mobFireBtn').addEventListener('touchend', () => { mobileFiring = false; });
+
+document.getElementById('mobJumpBtn').addEventListener('touchstart', (e) => {
+  e.preventDefault();
+  if (playerState.onGround) {
+    playerState.vel.y = 14;
+    playerState.onGround = false;
+  }
+});
+
+/* ============================================================================
+   13. START GAME & MAIN SIMULATION LOOP
+   ============================================================================ */
+function startGame() {
+  sfx.init();
+  sfx.chickenCluck();
+  const nameVal = document.getElementById('playerNameInput').value.trim();
+  playerState.name = nameVal || 'GalloSoldier';
+  document.getElementById('hudPlayerName').textContent = playerState.name;
+
+  // Rebuild player 3rd person avatar to match selected avatar
+  scene.remove(playerAvatarMesh);
+  const newAvMesh = buildProceduralCharacterMesh(
+    selectedAvatar === 'skibidi' ? 'skibidi_grunt' : selectedAvatar
+  );
+  playerAvatarMesh.children = [...newAvMesh.children];
+  scene.add(playerAvatarMesh);
+
+  document.getElementById('startMenu').classList.add('hidden');
+  document.getElementById('hudOverlay').classList.remove('hidden');
+  if (deviceMode === 'mobile') {
+    document.getElementById('mobileControls').classList.remove('hidden');
+  } else {
+    canvas.requestPointerLock?.();
+  }
+
+  gameStarted = true;
+
+  // Populate PaloGallo with an initial iconic battle & buggy!
+  if (spawnedEntities.length === 0) {
+    spawnEntity('buggy', new THREE.Vector3(-242, 0, 8), 0, 'init_buggy', false);
+    spawnEntity('skibidi_grunt', new THREE.Vector3(-255, 0, -18), 0, 'init_sk1', false);
+    spawnEntity('skibidi_grunt', new THREE.Vector3(-265, 0, -22), 0, 'init_sk2', false);
+    spawnEntity('cameraman', new THREE.Vector3(-245, 0, -15), Math.PI, 'init_cm1', false);
+    spawnEntity('titan_cameraman', new THREE.Vector3(-215, 0, -35), Math.PI, 'init_tc1', false);
+    spawnEntity('gman_toilet', new THREE.Vector3(-285, 0, -35), 0, 'init_gm1', false);
+  }
+}
+
+// Minimap Radar Renderer
+const miniCanvas = document.getElementById('minimapCanvas');
+const miniCtx = miniCanvas.getContext('2d');
+
+function drawMinimap() {
+  const w = miniCanvas.width;
+  const h = miniCanvas.height;
+  miniCtx.fillStyle = '#0369a1';
+  miniCtx.fillRect(0, 0, w, h);
+
+  // Land rectangle (-450..450 -> 0..w, -260..260 -> 0..h)
+  miniCtx.fillStyle = '#4ade80';
+  miniCtx.fillRect(10, 22, w - 20, h - 44);
+  miniCtx.fillStyle = '#e0f2fe';
+  miniCtx.fillRect(10, 22, w - 20, 24);
+
+  const toMapX = (wx) => ((wx + 450) / 900) * (w - 20) + 10;
+  const toMapY = (wz) => ((wz + 260) / 520) * (h - 44) + 22;
+
+  // Regions
+  REGIONS.forEach(r => {
+    miniCtx.fillStyle = '#0f172a';
+    miniCtx.beginPath();
+    miniCtx.arc(toMapX(r.x), toMapY(r.z), 3, 0, Math.PI * 2);
+    miniCtx.fill();
+  });
+
+  // Spawned NPCs
+  spawnedEntities.forEach(e => {
+    miniCtx.fillStyle = e.faction === 'skibidi' ? '#10b981' : (e.faction === 'alliance' ? '#38bdf8' : '#f59e0b');
+    miniCtx.fillRect(toMapX(e.mesh.position.x) - 1.5, toMapY(e.mesh.position.z) - 1.5, 3, 3);
+  });
+
+  // Player Arrow
+  const px = toMapX(playerState.pos.x);
+  const py = toMapY(playerState.pos.z);
+  miniCtx.fillStyle = '#ef4444';
+  miniCtx.beginPath();
+  miniCtx.arc(px, py, 4.5, 0, Math.PI * 2);
+  miniCtx.fill();
+  miniCtx.strokeStyle = '#ffffff';
+  miniCtx.lineWidth = 1.5;
+  miniCtx.stroke();
+}
+
+let lastTime = performance.now();
+let netSyncTimer = 0;
+let fpsFrames = 0;
+let fpsTimer = 0;
+
+function updateSimulation(dt) {
+  if (!gameStarted) return;
+
+  fireCooldown = Math.max(0, fireCooldown - dt);
+  if ((keys['MouseLeft'] || mobileFiring) && currentWeapon !== 2) {
+    fireActiveWeapon(true);
+  }
+
+  // Mobile look joystick rotation
+  if (Math.abs(joyLook.x) > 0.05 || Math.abs(joyLook.y) > 0.05) {
+    playerState.yaw -= joyLook.x * 2.3 * dt;
+    playerState.pitch = Math.max(-1.35, Math.min(1.35, playerState.pitch - joyLook.y * 1.8 * dt));
+  }
+
+  // Movement Input Vector
+  let forwardIn = 0;
+  let strafeIn = 0;
+  if (keys['KeyW'] || keys['ArrowUp']) forwardIn += 1;
+  if (keys['KeyS'] || keys['ArrowDown']) forwardIn -= 1;
+  if (keys['KeyD'] || keys['ArrowRight']) strafeIn += 1;
+  if (keys['KeyA'] || keys['ArrowLeft']) strafeIn -= 1;
+
+  forwardIn -= joyMove.y;
+  strafeIn += joyMove.x;
+
+  // Driving Vehicle vs On-Foot Movement
+  if (playerState.drivingVehicle) {
+    const veh = playerState.drivingVehicle;
+    veh.mesh.rotation.y += -strafeIn * 2.2 * dt;
+    const fwd = new THREE.Vector3(Math.sin(veh.mesh.rotation.y), 0, Math.cos(veh.mesh.rotation.y));
+    veh.vel.addScaledVector(fwd, forwardIn * 52 * dt);
+    veh.vel.multiplyScalar(0.94);
+    veh.mesh.position.addScaledVector(veh.vel, dt);
+    playerState.pos.copy(veh.mesh.position).add(new THREE.Vector3(0, 1.5, 0));
+  } else {
+    const speed = (keys['ShiftLeft'] || keys['ShiftRight']) ? 26 : 16;
+    const fwd = new THREE.Vector3(-Math.sin(playerState.yaw), 0, -Math.cos(playerState.yaw));
+    const right = new THREE.Vector3(Math.cos(playerState.yaw), 0, -Math.sin(playerState.yaw));
+
+    const moveDir = new THREE.Vector3()
+      .addScaledVector(fwd, forwardIn)
+      .addScaledVector(right, strafeIn);
+    if (moveDir.lengthSq() > 1) moveDir.normalize();
+
+    playerState.vel.x = moveDir.x * speed;
+    playerState.vel.z = moveDir.z * speed;
+
+    if (keys['Space'] && playerState.onGround) {
+      playerState.vel.y = 14;
+      playerState.onGround = false;
+    }
+
+    playerState.vel.y -= 34 * dt; // Gravity
+    playerState.pos.addScaledVector(playerState.vel, dt);
+
+    // Ground & World bounds clamping
+    if (playerState.pos.y <= 0) {
+      playerState.pos.y = 0;
+      playerState.vel.y = 0;
+      playerState.onGround = true;
+    }
+  }
+
+  playerState.pos.x = Math.max(-440, Math.min(440, playerState.pos.x));
+  playerState.pos.z = Math.max(-250, Math.min(250, playerState.pos.z));
+
+  // Camera Positioning (1st Person vs 3rd Person)
+  playerAvatarMesh.position.copy(playerState.pos);
+  playerAvatarMesh.rotation.y = playerState.yaw + Math.PI;
+
+  const euler = new THREE.Euler(playerState.pitch, playerState.yaw, 0, 'YXZ');
+  camera.quaternion.setFromEuler(euler);
+
+  if (isThirdPerson || playerState.drivingVehicle) {
+    playerAvatarMesh.visible = !playerState.drivingVehicle;
+    viewModelGroup.visible = false;
+    const camBack = new THREE.Vector3(0, 0, playerState.drivingVehicle ? 11 : 7.5).applyQuaternion(camera.quaternion);
+    camera.position.copy(playerState.pos).add(new THREE.Vector3(0, 3.6, 0)).add(camBack);
+    if (camera.position.y < 1.2) camera.position.y = 1.2;
+  } else {
+    playerAvatarMesh.visible = false;
+    viewModelGroup.visible = true;
+    camera.position.copy(playerState.pos).add(new THREE.Vector3(0, 2.9, 0));
+  }
+
+  // Gravity Gun Held Object Update
+  if (grabbedEntity) {
+    const { origin, dir } = getCameraAimRay();
+    const targetPos = origin.clone().addScaledVector(dir, grabDistance);
+    if (targetPos.y < 0.5) targetPos.y = 0.5;
+    grabbedEntity.mesh.position.lerp(targetPos, 12 * dt);
+    grabbedEntity.vel.set(0, 0, 0);
+    if (keys['KeyR']) grabbedEntity.mesh.rotation.y += 3 * dt;
+  }
+
+  // Update Spawned Entities (Physics & Skibidi vs Alliance AI)
+  let nearBuggy = false;
+  for (let i = spawnedEntities.length - 1; i >= 0; i--) {
+    const ent = spawnedEntities[i];
+    if (ent.isVehicle && ent !== playerState.drivingVehicle && ent.mesh.position.distanceTo(playerState.pos) < 6.5) {
+      nearBuggy = true;
+    }
+
+    if (ent !== grabbedEntity && ent !== playerState.drivingVehicle) {
+      ent.vel.y -= 28 * dt;
+      ent.mesh.position.addScaledVector(ent.vel, dt);
+      if (ent.mesh.position.y <= 0) {
+        ent.mesh.position.y = 0;
+        ent.vel.y = 0;
+        ent.vel.x *= 0.85;
+        ent.vel.z *= 0.85;
+      }
+    }
+
+    // AI Combat Logic between Skibidi Army & Alliance Titans/Agents
+    if (aiWarActive && (ent.faction === 'skibidi' || ent.faction === 'alliance')) {
+      ent.attackCooldown = Math.max(0, ent.attackCooldown - dt);
+      let nearestEnemy = null;
+      let minDist = 140;
+
+      for (const other of spawnedEntities) {
+        if (other !== ent && other.faction !== 'neutral' && other.faction !== ent.faction) {
+          const d = ent.mesh.position.distanceTo(other.mesh.position);
+          if (d < minDist) {
+            minDist = d;
+            nearestEnemy = other;
+          }
+        }
+      }
+
+      if (nearestEnemy) {
+        const toTarget = nearestEnemy.mesh.position.clone().sub(ent.mesh.position);
+        toTarget.y = 0;
+        const dist = toTarget.length();
+        ent.mesh.rotation.y = Math.atan2(toTarget.x, toTarget.z);
+
+        const attackRange = ent.type.startsWith('titan') ? 26 : 12;
+        const moveSpeed = ent.type.startsWith('titan') ? 5.5 : 7.5;
+
+        if (dist > attackRange) {
+          toTarget.normalize();
+          ent.mesh.position.addScaledVector(toTarget, moveSpeed * dt);
+        } else if (ent.attackCooldown <= 0) {
+          ent.attackCooldown = ent.type.startsWith('titan') ? 1.1 : 1.4;
+          const isTitan = ent.type.startsWith('titan');
+          const dmg = isTitan ? 130 : (ent.type === 'gman_toilet' ? 95 : 22);
+          damageEntity(nearestEnemy, dmg);
+          const hitPos = nearestEnemy.mesh.position.clone().add(new THREE.Vector3(0, nearestEnemy.height * 0.5, 0));
+          spawnParticleBurst(hitPos, ent.faction === 'alliance' ? 0x38bdf8 : 0x10b981, isTitan ? 12 : 5, 10);
+        }
+      }
+    }
+  }
+
+  // Update Interaction Prompt HUD
+  const promptEl = document.getElementById('interactPrompt');
+  if (playerState.drivingVehicle) {
+    promptEl.textContent = t('exit_prompt');
+    promptEl.classList.remove('hidden');
+  } else if (nearBuggy) {
+    promptEl.textContent = t('drive_prompt');
+    promptEl.classList.remove('hidden');
+  } else {
+    promptEl.classList.add('hidden');
+  }
+
+  // Update Projectiles
+  for (let i = projectiles.length - 1; i >= 0; i--) {
+    const p = projectiles[i];
+    p.life -= dt;
+    if (p.type === 'egg') p.vel.y -= 24 * dt;
+    p.mesh.position.addScaledVector(p.vel, dt);
+
+    let hit = false;
+    if (p.mesh.position.y <= 0) {
+      if (p.type === 'egg') {
+        p.mesh.position.y = 0.2;
+        p.vel.y = Math.abs(p.vel.y) * 0.65;
+        p.vel.x *= 0.75;
+        p.vel.z *= 0.75;
+      } else {
+        hit = true;
+      }
+    }
+
+    // Check collision with spawned entities
+    for (let j = spawnedEntities.length - 1; j >= 0; j--) {
+      const ent = spawnedEntities[j];
+      const center = ent.mesh.position.clone().add(new THREE.Vector3(0, ent.height * 0.5, 0));
+      if (p.mesh.position.distanceTo(center) <= ent.radius + 0.8) {
+        hit = true;
+        if (p.type !== 'rocket' && p.type !== 'egg') {
+          damageEntity(ent, p.damage);
+          spawnParticleBurst(p.mesh.position, 0xfbbf24, 5, 8);
+        }
+        break;
+      }
+    }
+
+    if (hit || p.life <= 0) {
+      if (p.type === 'rocket' || p.type === 'egg') {
+        createExplosion(p.mesh.position.clone(), p.type === 'rocket' ? 16 : 13, p.damage);
+      }
+      scene.remove(p.mesh);
+      projectiles.splice(i, 1);
+    }
+  }
+
+  // Update Particles
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const pt = particles[i];
+    pt.life -= dt;
+    pt.vel.y -= 18 * dt;
+    pt.mesh.position.addScaledVector(pt.vel, dt);
+    pt.mesh.scale.setScalar(Math.max(0.01, pt.life / pt.maxLife));
+    if (pt.life <= 0) {
+      scene.remove(pt.mesh);
+      particles.splice(i, 1);
+    }
+  }
+
+  // Smoothly interpolate Remote PeerJS Players
+  for (const pid in remotePlayers) {
+    const rp = remotePlayers[pid];
+    rp.mesh.position.lerp(rp.targetPos, 10 * dt);
+    rp.mesh.rotation.y = rp.targetYaw + Math.PI;
+  }
+
+  // Broadcast Player Transform at 15Hz
+  netSyncTimer += dt;
+  if (netSyncTimer >= 0.066) {
+    netSyncTimer = 0;
+    broadcastNet({
+      t: 'state',
+      name: playerState.name,
+      avatar: selectedAvatar,
+      x: Number(playerState.pos.x.toFixed(2)),
+      y: Number(playerState.pos.y.toFixed(2)),
+      z: Number(playerState.pos.z.toFixed(2)),
+      yaw: Number(playerState.yaw.toFixed(3))
+    });
+  }
+
+  // Detect Nearest PaloGallo Region for HUD
+  let closestReg = REGIONS[0];
+  let bestRegDist = Infinity;
+  for (const reg of REGIONS) {
+    const d = Math.hypot(playerState.pos.x - reg.x, playerState.pos.z - reg.z);
+    if (d < bestRegDist) {
+      bestRegDist = d;
+      closestReg = reg;
+    }
+  }
+  document.getElementById('hudRegionName').textContent = currentLang === 'es' ? closestReg.nameEs : closestReg.nameEn;
+
+  drawMinimap();
+}
+
+function animate(now) {
+  requestAnimationFrame(animate);
+  const dt = Math.min(0.05, (now - lastTime) / 1000);
+  lastTime = now;
+
+  fpsFrames++;
+  fpsTimer += dt;
+  if (fpsTimer >= 0.5) {
+    document.getElementById('hudFps').textContent = `${Math.round(fpsFrames / fpsTimer)} FPS`;
+    fpsFrames = 0;
+    fpsTimer = 0;
+  }
+
+  updateSimulation(dt);
+  renderer.render(scene, camera);
+}
+
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+window.onload = () => {
+  setLanguage('en');
+  animate(performance.now());
+};
+</script>
+</body>
+</html>
